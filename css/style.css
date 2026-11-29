@@ -692,3 +692,13 @@ tr.review > td { background: #fff7e0; }
 .reg-chips .chip small { font-size: 10px; }
 .reg-status { margin-top: 10px; }
 @media (max-width: 760px) { .plan-row { grid-template-columns: 1fr; } .pr-acts { justify-content: flex-start; } }
+/* v1.13 – planera per veckodag */
+.pmode { margin: 4px 0 10px; }
+.daypick { display: flex; gap: 4px; margin-top: 4px; }
+.daybox { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; }
+.daybox input { display: none; }
+.daybox.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pweek-prev { display: grid; gap: 3px; margin: 10px 0 4px; padding: 8px 10px; background: #faf7f0; border-radius: 8px; }
+.pweek-prev b { display: inline-block; min-width: 42px; }
+.pweek-prev .taken { text-decoration: line-through; }
+.week-head { font-weight: 700; font-size: 13px; color: #3c6e5e; margin: 8px 0 0; padding-left: 2px; }

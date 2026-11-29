@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '1.12.0';
+  const APP_VERSION = '1.13.0';
   const CHANGELOG = [
+    { v: '1.13.0', date: '2026-11-29', items: [
+      '<b>Planera per vecka</b>: välj klassens lektionsdagar (t.ex. tisdag och torsdag) och från vilken vecka till vilken – appen visar datumen och lottar alla lektionerna i ett svep. Dagarna sparas för klassen.',
+      'Planen, utskriften och kopian visas <b>vecka för vecka</b> med veckodag och datum, t.ex. <i>Vecka 49 – Tisdag 1 december</i>.',
+      'Datum som redan har ett tillfälle hoppas över när du planerar.'
+    ] },
     { v: '1.12.0', date: '2026-11-29', items: [
       '<b>Grupprumsplan</b>: planera flera lektioner framåt. Appen lottar rum för grupperna i följd så att alla får sin tur, och lägger in tillfällena i en plan med datum (eller Tillfälle 1, 2, 3 …).',
       '<b>↷ Skjut fram</b> när en lektion faller bort – resten av planen flyttas fram ett steg. Datum kan ändras direkt, och ordningen ändras med ↑ ↓.',

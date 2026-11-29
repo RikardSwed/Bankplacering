@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,774],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,940],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1496],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,2052],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,864],"gr-planera":[2380,358],"gr-registrera":[1120,1156]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,638]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -446,14 +446,16 @@ Noah, k, med!: en kille</pre>
         ${tip('En lottning du inte sparar påverkar inget. Lottade du men ändrade dig under lektionen kan du ändra rummen för hand innan du sparar.', 'warn')}
 
         <h3 id="g-gr-plan"><span class="gnum">9</span>Planera flera lektioner framåt</h3>
-        <p>Vill du att eleverna redan i förväg ska veta när de får sitta i grupprum? Skapa grupperna, öppna <b>📅 Planera flera tillfällen framåt</b> under Lotta rum och fyll i:</p>
+        <p>Vill du att eleverna redan i förväg ska veta när de får sitta i grupprum? Skapa grupperna (t.ex. från veckans placering) och öppna <b>📅 Planera flera lektioner framåt</b> under Lotta rum. Där väljer du:</p>
         <ul>
-          <li><b>Antal tillfällen</b> – t.ex. 4.</li>
-          <li><b>Första datum</b> (valfritt) och <b>var hur många dagar</b> – 7 = samma veckodag varje vecka. Utan datum blir det <i>Tillfälle 1, 2, 3 …</i></li>
+          <li><b>Lektionsdagar</b> – vilka veckodagar klassen har lektion, t.ex. <i>Tis</i> och <i>Tor</i>. Appen kommer ihåg dagarna för klassen.</li>
+          <li><b>Från vecka</b> och <b>till vecka</b> – t.ex. 49 till 51.</li>
         </ul>
-        ${fig('gr-planera', 'Fyra tillfällen framåt, en gång i veckan från 1 december.')}
-        <p>Appen lottar rum för alla tillfällena i följd – varje gång med hänsyn till de tidigare – så att grupperna <b>turas om</b>: den som haft färre grupprumsturer går före, och ingen får samma rum två gånger i rad om det går att undvika.</p>
-        ${fig('gr-plan', 'Grupprumsplanen. Det översta tillfället är märkt Nästa.')}
+        <p>Under fälten ser du direkt vilka datum det blir, vecka för vecka. Tryck <b>Lotta 6 lektioner</b> så lottas alla på en gång och läggs in i planen. Datum som redan har ett tillfälle hoppas över (de visas överstrukna).</p>
+        ${fig('gr-veckor', 'Två lektioner i veckan, tisdag och torsdag, vecka 49–51.')}
+        <p>Vill du hellre ange ett <b>antal tillfällen</b> (med eller utan datum) väljer du <i>Antal tillfällen</i> i stället.</p>
+        <p>Appen lottar rum för alla lektionerna i följd – varje gång med hänsyn till de tidigare – så att grupperna <b>turas om</b>: den som haft färre grupprumsturer går före, och ingen får samma rum två gånger i rad om det går att undvika.</p>
+        ${fig('gr-plan', 'Grupprumsplanen, vecka för vecka. Den översta lektionen är märkt Nästa.')}
         <p>I planen kan du för varje tillfälle:</p>
         <ul>
           <li><b>✓ Genomfört</b> – när lektionen har varit. Tillfället flyttas till <i>Genomförda</i>.</li>
@@ -467,7 +469,7 @@ Noah, k, med!: en kille</pre>
 
         <h3 id="g-gr-dela"><span class="gnum">11</span>Skriv ut eller dela planen med eleverna</h3>
         <ul>
-          <li><b>🖨 Skriv ut planen</b> öppnar en ren tabell – datum, och vilka grupper som sitter i vilket grupprum – som du kan skriva ut och sätta upp.</li>
+          <li><b>🖨 Skriv ut planen</b> öppnar en ren tabell – vecka för vecka, med veckodag och datum och vilka grupper som sitter i vilket grupprum – som du kan skriva ut och sätta upp.</li>
           <li><b>📋 Kopiera planen</b> kopierar samma tabell. Klistra in den i ett <b>Google-dokument</b> (eller Classroom) så blir det en riktig tabell som du kan dela med eleverna.</li>
           <li>Kryssa i <i>Ta med genomförda tillfällen</i> om även de som varit ska stå med.</li>
         </ul>
