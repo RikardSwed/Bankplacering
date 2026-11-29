@@ -377,7 +377,6 @@ window.Grupprum = (() => {
     const refOrder = [];
     rows.forEach(({ h }) => Object.keys(h.locNames || {}).forEach(id => { if (!refOrder.includes(id)) refOrder.push(id); }));
     locIds.sort((x, y) => (refOrder.indexOf(x) + 1 || 999) - (refOrder.indexOf(y) + 1 || 999));
-    const nextId = plan[0] && plan[0].id;
     const dateTxt = (h, i) => (h.date ? longDay(h.date) : `Tillfälle ${i + 1}`);
     let lastW = null;
     const weekRow = h => {
@@ -391,11 +390,11 @@ window.Grupprum = (() => {
       .map(g => ({ name: g.name || '', names: g.studentIds.map(nm) }));
     const html = `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:11pt">
       <thead><tr><th style="border:1px solid #999;padding:6px 8px;background:#eee;text-align:left">Datum</th>${locIds.map(id => `<th style="border:1px solid #999;padding:6px 8px;background:#eee;text-align:left">${esc(locNames[id])}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(({ h, done: d }, i) => `${weekRow(h)}<tr${d ? ' style="color:#888"' : ''}><td style="border:1px solid #999;padding:6px 8px;vertical-align:top;white-space:nowrap"><b>${esc(dateTxt(h, i))}</b>${d ? '<br><small>✓ genomfört</small>' : h.id === nextId ? '<br><small>← nästa</small>' : ''}${h.note ? `<br><small>${esc(h.note)}</small>` : ''}</td>${
+      <tbody>${rows.map(({ h, done: d }, i) => `${weekRow(h)}<tr${d ? ' style="color:#888"' : ''}><td style="border:1px solid #999;padding:6px 8px;vertical-align:top;white-space:nowrap"><b>${esc(dateTxt(h, i))}</b>${d ? '<br><small>✓ genomfört</small>' : ''}${h.note ? `<br><small>${esc(h.note)}</small>` : ''}</td>${
         locIds.map(id => `<td style="border:1px solid #999;padding:6px 8px;vertical-align:top">${cell(h, id).map(g => `${g.name ? `<b>${esc(g.name)}:</b> ` : ''}${esc(g.names.join(', '))}`).join('<br>') || '–'}</td>`).join('')
       }</tr>`).join('')}</tbody></table>`;
     lastW = null;
-    const text = rows.map(({ h, done: d }, i) => `${(() => { if (!h.date) return ''; const w = isoWeek(h.date).week; if (w === lastW) return ''; lastW = w; return `VECKA ${w}\n`; })()}${dateTxt(h, i)}${d ? ' (genomfört)' : h.id === nextId ? ' (nästa)' : ''}${h.note ? ' – ' + h.note : ''}\n` +
+    const text = rows.map(({ h, done: d }, i) => `${(() => { if (!h.date) return ''; const w = isoWeek(h.date).week; if (w === lastW) return ''; lastW = w; return `VECKA ${w}\n`; })()}${dateTxt(h, i)}${d ? ' (genomfört)' : ''}${h.note ? ' – ' + h.note : ''}\n` +
       locIds.map(id => { const gs = cell(h, id); return gs.length ? `  ${locNames[id]}: ${gs.map(g => (g.name ? g.name + ': ' : '') + g.names.join(', ')).join(' / ')}` : ''; }).filter(Boolean).join('\n')).join('\n\n');
     return { html, text, count: rows.length };
   }
@@ -646,14 +645,18 @@ window.Grupprum = (() => {
     }
 
     // Planen: kommande och genomförda tillfällen
+    // "Nästa" = första planerade lektionen från och med idag (eller utan datum)
+    const nextPlanId = (plan.find(h => !h.date || h.date >= today()) || {}).id;
     const entryRow = (h, i, isPlan) => {
       const er = entryRooms(h, nm, locName);
       const roomsTxt = [...er.byLoc.entries()].filter(([loc]) => loc !== MAIN)
         .map(([loc, gs]) => `<div><b>${esc(er.name(loc))}:</b> ${gs.map(g => `${g.name ? `<span class="muted">${esc(g.name)}</span> ` : ''}${g.studentIds.map(id => esc(nm(id))).join(', ')}`).join(' · ')}</div>`).join('') || '<div class="muted">Alla i klassrummet</div>';
-      return `<div class="plan-row ${isPlan && i === 0 ? 'next' : ''} ${isPlan ? 'planned' : 'done'}">
+      const isNext = isPlan && h.id === nextPlanId;
+      const overdue = isPlan && h.date && h.date < today();
+      return `<div class="plan-row ${isNext ? 'next' : ''} ${isPlan ? 'planned' : 'done'} ${overdue ? 'overdue' : ''}">
         <div class="pr-date"><input type="date" data-ghdate="${h.id}" value="${esc(h.date || '')}" title="Ändra datum">
           <span class="small">${h.date ? esc(longDay(h.date)) : isPlan ? `Tillfälle ${i + 1}` : 'utan datum'}</span>
-          ${isPlan && i === 0 ? '<span class="tag next-tag">Nästa</span>' : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
+          ${isNext ? '<span class="tag next-tag">Nästa</span>' : ''}${overdue ? '<span class="tag warn-tag" title="Datumet har passerat – markera som genomfört, skjut fram eller ta bort">Passerat</span>' : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
         <div class="pr-groups small">${roomsTxt}</div>
         <div class="pr-acts">${isPlan ? `<button class="btn small-btn" data-gpdone="${h.id}" title="Tillfället har varit – flytta det till genomförda">✓ Genomfört</button>
           ${h.date ? `<button class="btn small-btn" data-gppost="${h.id}" title="Lektionen föll bort – flytta tillfället till nästa datum och skjut fram resten av planen">↷ Skjut fram</button>` : ''}

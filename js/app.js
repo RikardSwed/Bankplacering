@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '1.13.0';
+  const APP_VERSION = '1.13.1';
   const CHANGELOG = [
+    { v: '1.13.1', date: '2026-11-29', items: [
+      'Utskriften och kopian av grupprumsplanen visar inte längre "nästa" – planen kan ligga ute utan att bli fel när tiden går.',
+      'I appen är <i>Nästa</i> nu den första lektionen från och med idag. Planerade lektioner vars datum passerat märks <i>Passerat</i>.',
+      'Rättar du ett namn i klasslistan visas en bekräftelse, och det gamla namnet sparas som smeknamn så att importer känner igen det.'
+    ] },
     { v: '1.13.0', date: '2026-11-29', items: [
       '<b>Planera per vecka</b>: välj klassens lektionsdagar (t.ex. tisdag och torsdag) och från vilken vecka till vilken – appen visar datumen och lottar alla lektionerna i ett svep. Dagarna sparas för klassen.',
       'Planen, utskriften och kopian visas <b>vecka för vecka</b> med veckodag och datum, t.ex. <i>Vecka 49 – Tisdag 1 december</i>.',
@@ -667,6 +672,7 @@ Saga, t, med: Alva; en tjej</pre>
         ${sortMode === 'easy' || sortMode === 'hard' ? '<span class="small muted">Lätt = önskar någon som önskar tillbaka, eller har allmänna val. Svårt = önskar bara sådana som inte önskar tillbaka, har strikta krav eller många att undvika.</span>' : sortMode === 'added' ? '<span class="small muted">Samma ordning som i importen eller formuläret.</span>' : ''}
       </div>
       <div class="table-wrap"><table class="list-table students"><thead><tr><th>Namn</th><th>Kön</th><th>Önskar sitta med</th><th>Ska inte sitta med</th><th>Plats i rummet</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="muted small">✎ <b>Rätta ett namn</b> (t.ex. ett smeknamn) genom att klicka på namnet och skriva om det. Önskemål, placeringar och grupprumsplanen följer med, eftersom de hör till eleven och inte till namnet.</p>
       <p class="muted small">Klicka i rutorna för att välja önskemål. ♥ betyder att två elever har önskat varandra. Under <i>Plats i rummet</i> väljer du var i klassrummet eleven vill eller måste sitta.</p>` : ''}
     </section></div>`;
   }
@@ -1464,8 +1470,19 @@ Saga, t, med: Alva; en tjej</pre>
     if (t.matches('[data-ssort]')) { ui.studentSort = t.value; saveUi(); render(); return; }
     if (t.matches('[data-show-answers]')) { ui.showAnswers = t.checked; saveUi(); render(); return; }
     if (t.matches('[data-sname]')) {
-      const s = klass(ui.classId).students.find(x => x.id === t.dataset.sname);
-      if (t.value.trim()) s.name = t.value.trim();
+      const k = klass(ui.classId);
+      const s = k.students.find(x => x.id === t.dataset.sname);
+      const nv = t.value.trim().replace(/\s+/g, ' ');
+      if (nv && nv !== s.name) {
+        const old = s.name;
+        s.name = nv;
+        // Allt annat (önskemål, placeringar, grupprum) pekar på eleven, inte namnet – så det följer med.
+        S.results.forEach(r => { if (r.classId === k.id && r.names && r.names[s.id]) r.names[s.id] = nv; });
+        const ok = window.Import.nameKey(old), nk = window.Import.nameKey(nv);
+        let note = '';
+        if (ok !== nk && ui.rememberAlias !== false) { k.aliases = k.aliases || {}; k.aliases[ok] = s.id; note = ` "${old}" sparas som smeknamn, så att importer känner igen det.`; }
+        toast(`Namnet är ändrat överallt.${note}`);
+      }
       save(); render(); return;
     }
     if (t.matches('[data-class-name]')) { const k = klass(ui.classId); k.name = t.value.trim() || k.name; save(); render(); return; }
