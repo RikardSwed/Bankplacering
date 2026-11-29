@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,774],"gr-historik":[2380,654],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,834],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1358],"klasser-onskemal":[1128,1738],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,2032],"klasser-sitta-sjalv":[1128,1738],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,496],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,774],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,940],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1496],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,2052],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,864],"gr-planera":[2380,358],"gr-registrera":[1120,1156]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -367,7 +367,7 @@ Noah, k, med!: en kille</pre>
         ${tip('Den ursprungliga sparade placeringen påverkas inte. Det du flyttar blir en ny placering i det nya rummet, som du sparar för sig.')}`
     },
     {
-      id: 'g-gr', icon: '🚪', title: 'Grupprum – steg för steg', lead: 'Grupper, lediga rum, rumslottning och cirkulationsschema. Det stora avsnittet.',
+      id: 'g-gr', icon: '🚪', title: 'Grupprum – steg för steg', lead: 'Grupper, lediga rum, rumslottning, plan framåt och cirkulationsschema. Det stora avsnittet.',
       body: () => `
         <p>Fliken <b>Grupprum</b> är till för när eleverna går iväg och arbetar i grupper. Den svarar på tre frågor:</p>
         <ul>
@@ -437,20 +437,53 @@ Noah, k, med!: en kille</pre>
         <p>Har någon ändå hamnat där hen satt förra gången (det kan vara omöjligt att undvika när det är få rum) visas det i en gul lista under resultatet. Du kan alltid <b>ändra rum för hand</b> med valet <i>Rum</i> i varje grupps ruta, eller lotta igen.</p>
         ${tip('Klassen har 7 grupper och idag är Grupprum 1 och Biblioteket lediga (Biblioteket tar två). Då får tre grupper sitta i grupprum och fyra stannar i klassrummet. Nästa lektion lottar appen i första hand ut grupprummen till elever som satt i klassrummet förra gången.', 'ex')}
 
-        <h3 id="g-gr-8"><span class="gnum">8</span>Spara tillfället i schemat</h3>
-        <p>När du är nöjd fyller du i <b>datum</b> (dagens datum föreslås) och gärna en <b>anteckning</b>, och trycker på <b>Spara tillfället i schemat</b>. <b>Det är först när du sparar som tillfället räknas in i rättvisan.</b> En lottning du inte sparar påverkar inget.</p>
-        ${tip('Spara efter lektionen, eller när du vet att grupperna faktiskt satt där. Lottade du men ändrade dig under lektionen kan du ändra rummen för hand innan du sparar.', 'warn')}
+        <h3 id="g-gr-8"><span class="gnum">8</span>Spara – genomfört eller i planen</h3>
+        <p>När du är nöjd fyller du i <b>datum</b> (kan lämnas tomt) och gärna en <b>anteckning</b>. Sedan väljer du:</p>
+        <ul>
+          <li><b>✓ Spara som genomfört</b> – tillfället har varit (eller är nu). Det räknas in i rättvisan och i cirkulationsschemat.</li>
+          <li><b>📅 Lägg till i planen</b> – tillfället läggs sist i <b>planen</b> för kommande lektioner.</li>
+        </ul>
+        ${tip('En lottning du inte sparar påverkar inget. Lottade du men ändrade dig under lektionen kan du ändra rummen för hand innan du sparar.', 'warn')}
 
-        <h3 id="g-gr-9"><span class="gnum">9</span>Läs cirkulationsschemat</h3>
+        <h3 id="g-gr-plan"><span class="gnum">9</span>Planera flera lektioner framåt</h3>
+        <p>Vill du att eleverna redan i förväg ska veta när de får sitta i grupprum? Skapa grupperna, öppna <b>📅 Planera flera tillfällen framåt</b> under Lotta rum och fyll i:</p>
+        <ul>
+          <li><b>Antal tillfällen</b> – t.ex. 4.</li>
+          <li><b>Första datum</b> (valfritt) och <b>var hur många dagar</b> – 7 = samma veckodag varje vecka. Utan datum blir det <i>Tillfälle 1, 2, 3 …</i></li>
+        </ul>
+        ${fig('gr-planera', 'Fyra tillfällen framåt, en gång i veckan från 1 december.')}
+        <p>Appen lottar rum för alla tillfällena i följd – varje gång med hänsyn till de tidigare – så att grupperna <b>turas om</b>: den som haft färre grupprumsturer går före, och ingen får samma rum två gånger i rad om det går att undvika.</p>
+        ${fig('gr-plan', 'Grupprumsplanen. Det översta tillfället är märkt Nästa.')}
+        <p>I planen kan du för varje tillfälle:</p>
+        <ul>
+          <li><b>✓ Genomfört</b> – när lektionen har varit. Tillfället flyttas till <i>Genomförda</i>.</li>
+          <li><b>↷ Skjut fram</b> – när en lektion <b>faller bort</b>. Tillfället flyttas till nästa datum i planen, och alla senare tillfällen skjuts fram ett steg. Det sista får ett nytt datum efter det sista.</li>
+          <li><b>Ändra datum</b> direkt i datumrutan, <b>↑ ↓</b> för att byta ordning (datumen står kvar), <b>✎</b> för att ändra vilka som sitter var och <b>×</b> för att ta bort.</li>
+        </ul>
+
+        <h3 id="g-gr-reg"><span class="gnum">10</span>Lägg in tillfällen som redan varit</h3>
+        <p>Har grupprummen använts innan du började med appen? Tryck <b>+ Registrera tidigare tillfälle</b> i Grupprumsplanen. Fyll i datum om du vet det, välj ett grupprum och klicka på eleverna som satt där – sedan nästa rum. Alla andra räknas som att de satt i klassrummet. Då vet appen vilka som redan haft sin tur.</p>
+        ${fig('gr-registrera', 'Registrera ett tidigare tillfälle: välj rum, klicka på eleverna.')}
+
+        <h3 id="g-gr-dela"><span class="gnum">11</span>Skriv ut eller dela planen med eleverna</h3>
+        <ul>
+          <li><b>🖨 Skriv ut planen</b> öppnar en ren tabell – datum, och vilka grupper som sitter i vilket grupprum – som du kan skriva ut och sätta upp.</li>
+          <li><b>📋 Kopiera planen</b> kopierar samma tabell. Klistra in den i ett <b>Google-dokument</b> (eller Classroom) så blir det en riktig tabell som du kan dela med eleverna.</li>
+          <li>Kryssa i <i>Ta med genomförda tillfällen</i> om även de som varit ska stå med.</li>
+        </ul>
+        ${tip('Skjuter du fram planen eller ändrar något – kopiera eller skriv ut igen, så är den uppdaterad.', 'ok')}
+
+        <h3 id="g-gr-9"><span class="gnum">12</span>Läs cirkulationsschemat</h3>
         <p>Längst ner på fliken finns <b>Cirkulationsschemat</b> för klassen. Det visar för varje elev hur många gånger hen suttit på varje plats.</p>
         ${fig('gr-schema', 'Siffrorna är antal gånger. Den markerade rutan visar var eleven satt senast. ⌂ = vill hellre stanna i klassrummet.')}
         <ul>
           <li><b>Grupprum totalt</b> – hur många gånger eleven suttit i något grupprum. Ju jämnare den kolumnen är, desto rättvisare.</li>
           <li><b>Senast</b> – var och när eleven satt senast.</li>
           <li>Grå nollor visar ställen eleven aldrig fått sitta på – de prioriteras i kommande lottningar.</li>
+          <li>En blå siffra som <span class="planned-n">+1</span> betyder planerat men inte genomfört än.</li>
         </ul>
-        <p>Under <b>Tidigare tillfällen</b> ser du alla sparade tillfällen. Sparade du fel tar du bort tillfället med × – då räknas det inte längre.</p>
-        ${fig('gr-historik', 'Tidigare tillfällen, nyast först, med vilka som satt i vilket grupprum.')}
+        <p>Under <b>Genomförda tillfällen</b> i Grupprumsplanen ser du alla sparade tillfällen. Sparade du fel ändrar du med ✎ eller tar bort tillfället med × – då räknas det inte längre.</p>
+        ${fig('gr-historik', 'Genomförda tillfällen, nyast först, med vilka som satt i vilket grupprum.')}
 
         <h3 id="g-gr-ex">Exempel: en vecka med grupprum</h3>
         ${tip(`
@@ -544,7 +577,7 @@ Noah, k, med!: en kille</pre>
               <span class="gi">${s.icon}</span><span><b>${s.title}</b><small>${s.lead}</small></span>
             </button>`).join('')}</div>
           <div class="gsub"><span class="small muted">Direkt till grupprumsstegen:</span>
-            ${[['g-gr-1', '1. Lägg till grupprum'], ['g-gr-2', '2. Välj placering'], ['g-gr-3', '3. Lediga rum idag'], ['g-gr-4', '4. Skapa grupper'], ['g-gr-5', '5. Justera grupper'], ['g-gr-6', '6. Stanna kvar & löften'], ['g-gr-7', '7. Lotta rum'], ['g-gr-8', '8. Spara'], ['g-gr-9', '9. Schemat'], ['g-gr-ex', 'Exempel']]
+            ${[['g-gr-1', '1. Lägg till grupprum'], ['g-gr-2', '2. Välj placering'], ['g-gr-3', '3. Lediga rum idag'], ['g-gr-4', '4. Skapa grupper'], ['g-gr-5', '5. Justera grupper'], ['g-gr-6', '6. Stanna kvar & löften'], ['g-gr-7', '7. Lotta rum'], ['g-gr-8', '8. Spara'], ['g-gr-plan', '9. Planera framåt'], ['g-gr-reg', '10. Tidigare tillfällen'], ['g-gr-dela', '11. Skriv ut & dela'], ['g-gr-9', '12. Schemat'], ['g-gr-ex', 'Exempel']]
               .map(([id, t]) => `<button class="chip" data-gjump="${id}">${t}</button>`).join('')}
           </div>
         </section>

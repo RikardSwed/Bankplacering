@@ -6,8 +6,16 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '1.11.3';
+  const APP_VERSION = '1.12.0';
   const CHANGELOG = [
+    { v: '1.12.0', date: '2026-11-29', items: [
+      '<b>Grupprumsplan</b>: planera flera lektioner framåt. Appen lottar rum för grupperna i följd så att alla får sin tur, och lägger in tillfällena i en plan med datum (eller Tillfälle 1, 2, 3 …).',
+      '<b>↷ Skjut fram</b> när en lektion faller bort – resten av planen flyttas fram ett steg. Datum kan ändras direkt, och ordningen ändras med ↑ ↓.',
+      '<b>+ Registrera tidigare tillfälle</b>: lägg enkelt in grupprumstillfällen som redan varit – välj rum och klicka på eleverna.',
+      '<b>🖨 Skriv ut</b> och <b>📋 Kopiera</b> planen – kopian blir en tabell när du klistrar in den i ett Google-dokument, så att eleverna kan se när de är på tur.',
+      'Lottningen väger nu in hur många grupprumsturer varje elev haft totalt, så att turerna blir jämnare.',
+      'Datum kan lämnas tomt, och sparade tillfällen kan ändras i efterhand (✎).'
+    ] },
     { v: '1.11.3', date: '2026-11-19', items: [
       'Rättat: svar med <b>radbrytning</b> i cellen (eller citattecken) delades upp på flera rader när de klistrades in från Google Kalkylark/Excel, så att önskemål föll bort eller blev konstiga extra elever.',
       'Appen varnar om en kolumn som inte används har text som ser ut som svar – t.ex. när en fråga i formuläret ändrats och svaren hamnat i en ny kolumn.',

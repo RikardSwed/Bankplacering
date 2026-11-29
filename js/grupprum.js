@@ -71,11 +71,33 @@ window.Grupprum = (() => {
     return list;
   }
 
-  // Historik för en klass: hur många gånger varje elev suttit var, och var senast.
-  function stats(classId, excludeId) {
+  // Datum som text "ÅÅÅÅ-MM-DD" i lokal tid
+  const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return isoOf(d); };
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+
+  // Klassens tillfällen: genomförda (i datumordning) och planerade (i planens ordning).
+  function ordered(classId) {
     const { S } = B();
-    const hist = S.gr.history.filter(h => h.classId === classId && h.id !== excludeId)
-      .sort((a, b) => (a.date + a.created).localeCompare(b.date + b.created));
+    const list = S.gr.history.filter(h => h.classId === classId);
+    const key = h => (h.date || (h.created || '').slice(0, 10)) + (h.created || '');
+    const done = list.filter(h => !h.planned).sort((a, b) => key(a).localeCompare(key(b)));
+    const plan = list.filter(h => h.planned).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created || '').localeCompare(b.created || ''));
+    return { done, plan };
+  }
+  const nextOrder = classId => ordered(classId).plan.reduce((m, h) => Math.max(m, h.order ?? 0), 0) + 1;
+  // Hur långt det brukar vara mellan tillfällena i planen (för att fylla på datum)
+  function planStep(plan) {
+    const dated = plan.filter(h => h.date);
+    if (dated.length >= 2) { const d = dayDiff(dated[dated.length - 2].date, dated[dated.length - 1].date); if (d > 0) return d; }
+    return 7;
+  }
+
+  // Historik för en klass: hur många gånger varje elev suttit var, och var senast.
+  // Planerade tillfällen räknas med i lottningen (så att planen roterar), men inte i "genomförda".
+  function stats(classId, excludeId, doneOnly) {
+    const o = ordered(classId);
+    const hist = (doneOnly ? o.done : o.done.concat(o.plan)).filter(h => h.id !== excludeId);
     const count = new Map(), last = new Map(), lastDate = new Map(), names = {};
     hist.forEach(h => {
       Object.assign(names, h.locNames || {});
@@ -193,6 +215,9 @@ window.Grupprum = (() => {
     const k = B().klass(c.classId);
     const sById = new Map(k.students.map(s => [s.id, s]));
     const st = stats(c.classId);
+    // Hur många gånger varje elev totalt suttit i något grupprum – den som haft färre turer går före
+    const grTurns = new Map();
+    st.count.forEach((m, sid) => grTurns.set(sid, Object.entries(m).filter(([id]) => id !== MAIN).reduce((a, [, n2]) => a + n2, 0)));
     const G = groups.length, n = slots.length;
     // Kostnad för att grupp g hamnar på plats l. Lägre = bättre.
     const cost = groups.map(g => locs.map(l => {
@@ -203,6 +228,7 @@ window.Grupprum = (() => {
         if (s.grPromise && l.main) sum += 400;
         if (st.last.get(sid) === l.id) sum += l.main ? 400 : 1000; // satt här senast
         sum += 15 * ((st.count.get(sid) || {})[l.id] || 0);      // varit här många gånger
+        if (!l.main) sum += 60 * (grTurns.get(sid) || 0);         // haft många grupprumsturer redan
       });
       return sum / g.studentIds.length; // snitt per elev – stora och små grupper väger lika
     }));
@@ -231,6 +257,224 @@ window.Grupprum = (() => {
     return null;
   }
 
+  // ---------- Tillfällen i schemat ----------
+  function makeEntry(c, r, groups, { date = '', note = '', planned = false } = {}) {
+    const locs = locations(c, r);
+    const e = {
+      id: B().uid(), classId: c.classId, roomId: c.roomId, date: date || '', note, created: new Date().toISOString(),
+      groups: groups.map(g => ({ name: g.name, studentIds: [...g.studentIds], loc: g.loc })),
+      locNames: Object.fromEntries(locs.map(l => [l.id, l.name]))
+    };
+    if (planned) { e.planned = true; e.order = nextOrder(c.classId); }
+    return e;
+  }
+  // Löften gäller tills eleven faktiskt fått sitta i ett grupprum
+  function clearPromises(h) {
+    const k = B().klass(h.classId);
+    if (!k) return;
+    h.groups.forEach(g => { if (g.loc !== MAIN) g.studentIds.forEach(id => { const s = k.students.find(x => x.id === id); if (s && s.grPromise) delete s.grPromise; }); });
+  }
+  // Lottar flera tillfällen i följd med samma grupper – varje lottning tar hänsyn till de föregående.
+  function planAhead(c, r, n, start, every) {
+    const { S } = B();
+    const { plan } = ordered(c.classId);
+    const lastDated = [...plan].reverse().find(h => h.date);
+    let date = start || (lastDated ? addDays(lastDated.date, every) : '');
+    let last = null;
+    for (let i = 0; i < n; i++) {
+      const err = lotta(c, r);
+      if (err) return err;
+      last = makeEntry(c, r, c.groups.filter(g => g.studentIds.length), { date, planned: true });
+      S.gr.history.push(last);
+      if (date) date = addDays(date, every);
+    }
+    if (last) c.savedId = last.id;
+    return null;
+  }
+  // En lektion föll bort: tillfället flyttas till nästa datum, och resten av planen skjuts fram ett steg.
+  function postpone(h) {
+    const { plan } = ordered(h.classId);
+    const i = plan.indexOf(h);
+    const dates = plan.map(x => x.date);
+    const lastOld = dates[dates.length - 1];
+    const step = planStep(plan);
+    for (let j = i; j < plan.length; j++) plan[j].date = j + 1 < plan.length ? dates[j + 1] : (lastOld ? addDays(lastOld, step) : '');
+  }
+  function movePlan(h, dir) {
+    const { plan } = ordered(h.classId);
+    const i = plan.indexOf(h), j = i + dir;
+    if (j < 0 || j >= plan.length) return;
+    const o = plan[j];
+    [h.order, o.order] = [o.order, h.order];
+    [h.date, o.date] = [o.date, h.date]; // datumen står kvar på sina platser i planen
+  }
+
+  // Text för ett tillfälle: vilka grupper som sitter i vilket grupprum
+  function entryRooms(h, nm, locNameFn) {
+    const byLoc = new Map();
+    h.groups.forEach(g => {
+      if (!g.studentIds.length) return;
+      if (!byLoc.has(g.loc)) byLoc.set(g.loc, []);
+      byLoc.get(g.loc).push(g);
+    });
+    return { byLoc, name: id => (h.locNames || {})[id] || locNameFn(id) };
+  }
+
+  // Planen som tabell – för utskrift och för att klistra in i t.ex. ett Google-dokument
+  function planTable(k, withDone) {
+    const { esc } = B();
+    const sById = new Map(k.students.map(s => [s.id, s]));
+    const nm = id => sById.get(id)?.name || '?';
+    const { done, plan } = ordered(k.id);
+    const rows = (withDone ? done.map(h => ({ h, done: true })) : []).concat(plan.map(h => ({ h, done: false })));
+    const locIds = [], locNames = {};
+    rows.forEach(({ h }) => h.groups.forEach(g => {
+      if (g.loc === MAIN || !g.studentIds.length) return;
+      if (!locIds.includes(g.loc)) locIds.push(g.loc);
+      locNames[g.loc] = (h.locNames || {})[g.loc] || locNames[g.loc] || 'Grupprum';
+    }));
+    const nextId = plan[0] && plan[0].id;
+    const dateTxt = (h, i) => (h.date ? fmtDay(h.date) : `Tillfälle ${i + 1}`);
+    const cell = (h, loc) => h.groups.filter(g => g.loc === loc && g.studentIds.length)
+      .map(g => ({ name: g.name || '', names: g.studentIds.map(nm) }));
+    const html = `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:11pt">
+      <thead><tr><th style="border:1px solid #999;padding:6px 8px;background:#eee;text-align:left">Datum</th>${locIds.map(id => `<th style="border:1px solid #999;padding:6px 8px;background:#eee;text-align:left">${esc(locNames[id])}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(({ h, done: d }, i) => `<tr${d ? ' style="color:#888"' : ''}><td style="border:1px solid #999;padding:6px 8px;vertical-align:top;white-space:nowrap"><b>${esc(dateTxt(h, i))}</b>${d ? '<br><small>✓ genomfört</small>' : h.id === nextId ? '<br><small>← nästa</small>' : ''}${h.note ? `<br><small>${esc(h.note)}</small>` : ''}</td>${
+        locIds.map(id => `<td style="border:1px solid #999;padding:6px 8px;vertical-align:top">${cell(h, id).map(g => `${g.name ? `<b>${esc(g.name)}:</b> ` : ''}${esc(g.names.join(', '))}`).join('<br>') || '–'}</td>`).join('')
+      }</tr>`).join('')}</tbody></table>`;
+    const text = rows.map(({ h, done: d }, i) => `${dateTxt(h, i)}${d ? ' (genomfört)' : h.id === nextId ? ' (nästa)' : ''}${h.note ? ' – ' + h.note : ''}\n` +
+      locIds.map(id => { const gs = cell(h, id); return gs.length ? `  ${locNames[id]}: ${gs.map(g => (g.name ? g.name + ': ' : '') + g.names.join(', ')).join(' / ')}` : ''; }).filter(Boolean).join('\n')).join('\n\n');
+    return { html, text, count: rows.length };
+  }
+
+  function printPlan(k, withDone) {
+    const { esc, toast } = B();
+    const t = planTable(k, withDone);
+    if (!t.count) { toast('Det finns inga tillfällen i planen ännu.'); return; }
+    const w = window.open('', '_blank');
+    if (!w) { toast('Webbläsaren stoppade utskriftsfönstret – tillåt popup-fönster för sidan.'); return; }
+    w.document.write(`<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><title>Grupprum – ${esc(k.name)}</title>
+      <style>body{font-family:Arial,sans-serif;margin:24px;color:#222} h1{font-size:20pt;margin:0 0 4px} p{margin:0 0 14px;color:#555} table{width:100%} @page{margin:14mm}</style></head>
+      <body><h1>Grupprum – ${esc(k.name)}</h1><p>Övriga sitter i klassrummet.</p>${t.html}
+      <script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
+    w.document.close();
+  }
+
+  async function copyPlan(k, withDone) {
+    const { toast } = B();
+    const t = planTable(k, withDone);
+    if (!t.count) { toast('Det finns inga tillfällen i planen ännu.'); return; }
+    const html = `<p><b>Grupprum – ${k.name.replace(/[<>&]/g, '')}</b></p>${t.html}<p>Övriga sitter i klassrummet.</p>`;
+    const text = `Grupprum – ${k.name}\n\n${t.text}\n\nÖvriga sitter i klassrummet.`;
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      } else throw new Error('no rich clipboard');
+      toast('Planen är kopierad – klistra in den i t.ex. ett Google-dokument.');
+    } catch (e) {
+      // Reserv: markera en tillfällig kopia av tabellen och kopiera den
+      const div = document.createElement('div');
+      div.style.cssText = 'position:fixed;left:-9999px;top:0';
+      div.innerHTML = html;
+      document.body.appendChild(div);
+      const range = document.createRange(); range.selectNodeContents(div);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      sel.removeAllRanges(); div.remove();
+      toast(ok ? 'Planen är kopierad – klistra in den i t.ex. ett Google-dokument.' : 'Kunde inte kopiera automatiskt. Använd Skriv ut i stället.');
+    }
+  }
+
+  // ---------- Registrera eller ändra ett tillfälle (dialog) ----------
+  function openEntryDialog(entryId) {
+    const { S, esc, klass, room, save, render, toast } = B();
+    const c = cur();
+    const k = klass(c.classId);
+    const h = entryId ? S.gr.history.find(x => x.id === entryId) : null;
+    const r = room(h ? h.roomId : c.roomId) || room(c.roomId);
+    const locs = (r ? r.groupRooms || [] : []).map(g => ({ id: g.id, name: g.name }));
+    if (h) h.groups.forEach(g => { if (g.loc !== MAIN && !locs.some(l => l.id === g.loc)) locs.push({ id: g.loc, name: (h.locNames || {})[g.loc] || 'Grupprum' }); });
+    if (!locs.length) { toast(`${r ? r.name : 'Klassrummet'} har inga grupprum. Lägg till dem under Klassrum först.`); return; }
+    const where = new Map();
+    if (h) h.groups.forEach(g => { if (g.loc !== MAIN) g.studentIds.forEach(id => where.set(id, g.loc)); });
+    let active = locs[0].id;
+    const st = { date: h ? h.date || '' : today(), note: h ? h.note || '' : '', planned: h ? !!h.planned : false };
+    const m = $('#modal');
+    const draw = () => {
+      const students = k.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+      m.innerHTML = `<form method="dialog" class="modal reg-dialog">
+        <h3>${h ? 'Ändra tillfälle' : 'Registrera ett tillfälle'} – ${esc(k.name)}</h3>
+        <p class="small muted">${h ? 'Ändra datum eller vilka som sitter i grupprummen.' : 'För ett tillfälle som redan varit (eller som du vill lägga in i planen själv). Välj ett grupprum och klicka på eleverna som satt där. Alla andra räknas som att de satt i klassrummet.'}</p>
+        <div class="row wrap gap">
+          <label class="field">Datum <span class="muted small">(kan lämnas tomt)</span><input type="date" data-reg="date" value="${esc(st.date)}"></label>
+          <label class="field grow">Anteckning (valfri)<input data-reg="note" value="${esc(st.note)}" placeholder="t.ex. Lektion 2 – skrivuppgift"></label>
+        </div>
+        ${h ? '' : `<div class="seg reg-status">${[[false, '✓ Har varit (genomfört)'], [true, '📅 Planerat framåt']].map(([v, l]) => `<button type="button" class="${st.planned === v ? 'on' : ''}" data-reg-status="${v ? 1 : 0}">${l}</button>`).join('')}</div>`}
+        <div class="reg-rooms">${locs.map(l => {
+          const here = students.filter(s => where.get(s.id) === l.id);
+          return `<button type="button" class="reg-room ${l.id === active ? 'on' : ''}" data-reg-room="${l.id}"><b>${esc(l.name)}</b><span class="small">${here.length ? esc(here.map(s => s.name).join(', ')) : '<i>ingen ännu</i>'}</span></button>`;
+        }).join('')}</div>
+        <p class="small muted">Klicka på elever för att lägga dem i <b>${esc(locs.find(l => l.id === active).name)}</b> (klicka igen för att ta bort).</p>
+        <div class="chips reg-chips">${students.map(s => {
+          const w = where.get(s.id);
+          const other = w && w !== active ? locs.find(l => l.id === w) : null;
+          return `<button type="button" class="chip ${w === active ? 'on' : ''} ${other ? 'elsewhere' : ''}" data-reg-student="${s.id}" ${other ? `title="I ${esc(other.name)} – klicka för att flytta hit"` : ''}>${esc(s.name)}${other ? ` <small>(${esc(other.name)})</small>` : ''}</button>`;
+        }).join('')}</div>
+        <div class="row between"><button class="btn ghost" value="cancel">Avbryt</button><button type="button" class="btn primary" data-reg-save>${h ? 'Spara ändringen' : 'Lägg in i schemat'}</button></div>
+      </form>`;
+    };
+    m.onchange = e => {
+      const f = e.target.dataset.reg;
+      if (f === 'date') st.date = e.target.value;
+      if (f === 'note') st.note = e.target.value;
+    };
+    m.oninput = m.onchange;
+    m.onclick = e => {
+      const t = e.target;
+      const rs = t.closest('[data-reg-status]'); if (rs) { st.planned = rs.dataset.regStatus === '1'; draw(); return; }
+      const rr = t.closest('[data-reg-room]'); if (rr) { active = rr.dataset.regRoom; draw(); return; }
+      const sb = t.closest('[data-reg-student]');
+      if (sb) { const id = sb.dataset.regStudent; if (where.get(id) === active) where.delete(id); else where.set(id, active); draw(); return; }
+      if (t.closest('[data-reg-save]')) {
+        const inRoom = new Set(where.keys());
+        const groups = [];
+        locs.forEach(l => {
+          const ids = k.students.filter(s => where.get(s.id) === l.id).map(s => s.id);
+          if (!ids.length) return;
+          // Behåll grupperna från lottningen; nytillkomna elever blir en egen rad
+          const kept = h ? h.groups.filter(g => g.loc === l.id).map(g => ({ name: g.name, studentIds: g.studentIds.filter(id => ids.includes(id)), loc: l.id })).filter(g => g.studentIds.length) : [];
+          const covered = new Set(kept.flatMap(g => g.studentIds));
+          const extra = ids.filter(id => !covered.has(id));
+          groups.push(...kept);
+          if (extra.length) groups.push({ name: '', studentIds: extra, loc: l.id });
+        });
+        if (h) {
+          h.groups.filter(g => g.loc === MAIN).forEach(g => groups.push({ name: g.name, studentIds: g.studentIds.filter(id => !inRoom.has(id)), loc: MAIN }));
+          const placed = new Set(groups.flatMap(g => g.studentIds));
+          const was = new Set(h.groups.flatMap(g => g.studentIds));
+          const back = k.students.filter(s => was.has(s.id) && !placed.has(s.id)).map(s => s.id);
+          if (back.length) groups.push({ name: '', studentIds: back, loc: MAIN });
+          h.groups = groups.filter(g => g.studentIds.length);
+          h.date = st.date; h.note = st.note.trim();
+          if (!h.planned) clearPromises(h);
+          toast('Tillfället är ändrat.');
+        } else {
+          const rest = k.students.filter(s => !inRoom.has(s.id)).map(s => s.id);
+          if (rest.length) groups.push({ name: '', studentIds: rest, loc: MAIN });
+          const roomRef = { classId: c.classId, roomId: r.id, unavailable: [], caps: {} };
+          const e2 = makeEntry(roomRef, r, groups, { date: st.date, note: st.note.trim(), planned: st.planned });
+          S.gr.history.push(e2);
+          if (!st.planned) clearPromises(e2);
+          toast(st.planned ? 'Tillfället är inlagt i planen.' : 'Tillfället är registrerat i schemat.');
+        }
+        save(); m.close(); return;
+      }
+    };
+    m.onclose = () => { m.onclick = null; m.onchange = null; m.oninput = null; render(); };
+    draw();
+    if (!m.open) m.showModal();
+  }
+
   // ---------- Rendering ----------
   function render(v) {
     const { S, esc, klass, room, roomGrid, ui } = B();
@@ -245,7 +489,9 @@ window.Grupprum = (() => {
     const p = sourcePlacement(c);
     const locs = locations(c, r);
     const avail = locs.filter(l => l.available);
-    const st = stats(c.classId);
+    const st = stats(c.classId, null, true);   // bara genomförda – för schemat
+    const stAll = stats(c.classId);            // genomförda + planerade
+    const { plan } = ordered(c.classId);
     const sById = new Map(k.students.map(s => [s.id, s]));
     const nm = id => sById.get(id)?.name || '?';
     const locName = id => locs.find(l => l.id === id)?.name || st.names[id] || '(borttaget rum)';
@@ -298,7 +544,7 @@ window.Grupprum = (() => {
     const allPlaced = active.length && active.every(g => g.loc && avail.some(l => l.id === g.loc));
     let resultHTML = '';
     if (allPlaced) {
-      const prev = stats(c.classId, c.savedId); // jämför med tillfällena före detta
+      const prev = stats(c.classId, c.savedId, true); // jämför med de genomförda tillfällena
       const notes = [];
       active.forEach(g => g.studentIds.forEach(sid => {
         const s = sById.get(sid), here = locs.find(l => l.id === g.loc);
@@ -316,36 +562,56 @@ window.Grupprum = (() => {
         }).join('')}</div>
         ${notes.length ? `<ul class="notes small">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small good-text">✓ Ingen hamnade i samma grupprum som förra gången.</p>'}
         <div class="row wrap gap save-row no-print">
-          <label class="field">Datum <input type="date" id="g-date" value="${today()}"></label>
+          <label class="field">Datum <span class="muted small">(kan lämnas tomt)</span><input type="date" id="g-date" value="${today()}"></label>
           <label class="field grow">Anteckning (valfri) <input id="g-note" placeholder="t.ex. Lektion 2 – skrivuppgift"></label>
-          ${c.savedId ? '<span class="good-text small"><b>✓ Sparat i schemat</b></span>' : '<button class="btn primary" data-gaction="save">Spara tillfället i schemat</button>'}
+          ${c.savedId ? '<span class="good-text small"><b>✓ Sparat i schemat</b></span>' : `<button class="btn primary" data-gaction="save" title="Tillfället har varit – räknas in i rättvisan">✓ Spara som genomfört</button>
+            <button class="btn" data-gaction="save-plan" title="Lägg tillfället sist i planen för kommande lektioner">📅 Lägg till i planen</button>`}
         </div>`;
     } else if (active.length) {
       resultHTML = '<p class="hint">Tryck på <b>Lotta rum</b> – eller välj rum för varje grupp själv i grupprutorna.</p>';
     }
 
-    // Cirkulationsschema
+    // Cirkulationsschema: hur många gånger varje elev suttit var (genomförda, + planerade inom parentes)
     const locIds = locs.map(l => l.id);
-    st.count.forEach(m => Object.keys(m).forEach(id => { if (!locIds.includes(id)) locIds.push(id); }));
-    let sched = '<p class="muted">Inga sparade tillfällen ännu. När du sparar ett tillfälle räknas det in här, och nästa lottning tar hänsyn till var eleverna suttit.</p>';
-    if (st.hist.length) {
+    stAll.count.forEach(m => Object.keys(m).forEach(id => { if (!locIds.includes(id)) locIds.push(id); }));
+    Object.assign(st.names, stAll.names);
+    let sched = '<p class="muted">Inga genomförda tillfällen ännu.</p>';
+    if (st.hist.length || plan.length) {
       const rowsH = k.students.map(s => {
-        const m = st.count.get(s.id) || {};
+        const m = st.count.get(s.id) || {}, ma = stAll.count.get(s.id) || {};
         const totGR = Object.entries(m).filter(([id]) => id !== MAIN).reduce((a, [, n]) => a + n, 0);
+        const totAll = Object.entries(ma).filter(([id]) => id !== MAIN).reduce((a, [, n]) => a + n, 0);
         const last = st.last.get(s.id);
+        const plus = (a2, b2) => (b2 > a2 ? ` <span class="planned-n" title="planerat">+${b2 - a2}</span>` : '');
         return `<tr><td>${esc(s.name)}${s.grStay ? ' <span class="muted small" title="Stannar hellre i klassrummet">⌂</span>' : ''}${s.grPromise ? ' <span class="small" title="Lovad grupprum">★</span>' : ''}</td>
-          ${locIds.map(id => { const n = m[id] || 0; return `<td class="c ${n ? '' : 'zero'} ${last === id ? 'last' : ''}">${n}</td>`; }).join('')}
-          <td class="c"><b>${totGR}</b></td>
-          <td class="small muted">${last ? esc(locName(last)) + ', ' + fmtDay(st.lastDate.get(s.id)) : '–'}</td></tr>`;
+          ${locIds.map(id => { const n = m[id] || 0, na = ma[id] || 0; return `<td class="c ${n || na ? '' : 'zero'} ${last === id ? 'last' : ''}">${n}${plus(n, na)}</td>`; }).join('')}
+          <td class="c"><b>${totGR}</b>${plus(totGR, totAll)}</td>
+          <td class="small muted">${last ? esc(locName(last)) + (st.lastDate.get(s.id) ? ', ' + fmtDay(st.lastDate.get(s.id)) : '') : '–'}</td></tr>`;
       }).join('');
-      const histList = st.hist.slice().reverse().map(h => `
-        <div class="hist-item"><div><b>${fmtDay(h.date)}</b>${h.note ? ` · ${esc(h.note)}` : ''}<div class="small muted">${
-          h.groups.filter(g => g.loc !== MAIN).map(g => `${esc((h.locNames || {})[g.loc] || locName(g.loc))}: ${g.studentIds.map(id => esc(nm(id))).join(', ')}`).join(' · ') || 'Alla i klassrummet'
-        }</div></div><button class="icon danger" data-ghdel="${h.id}" title="Ta bort tillfället">×</button></div>`).join('');
       sched = `<div class="table-wrap"><table class="list-table sched"><thead><tr><th>Elev</th>${locIds.map(id => `<th class="c">${esc(locName(id))}</th>`).join('')}<th class="c">Grupprum totalt</th><th>Senast</th></tr></thead><tbody>${rowsH}</tbody></table></div>
-        <p class="muted small">Siffrorna visar hur många gånger eleven suttit på varje plats. Markerad ruta = där eleven satt senast.</p>
-        <details class="add-box" data-gdetails="hist" ${openDetails.hist ? 'open' : ''}><summary>Tidigare tillfällen (${st.hist.length})</summary>${histList}</details>`;
+        <p class="muted small">Siffrorna visar hur många gånger eleven suttit på varje plats. Markerad ruta = där eleven satt senast.${plan.length ? ' <span class="planned-n">+1</span> = planerat men inte genomfört än.' : ''}</p>`;
     }
+
+    // Planen: kommande och genomförda tillfällen
+    const entryRow = (h, i, isPlan) => {
+      const er = entryRooms(h, nm, locName);
+      const roomsTxt = [...er.byLoc.entries()].filter(([loc]) => loc !== MAIN)
+        .map(([loc, gs]) => `<div><b>${esc(er.name(loc))}:</b> ${gs.map(g => `${g.name ? `<span class="muted">${esc(g.name)}</span> ` : ''}${g.studentIds.map(id => esc(nm(id))).join(', ')}`).join(' · ')}</div>`).join('') || '<div class="muted">Alla i klassrummet</div>';
+      return `<div class="plan-row ${isPlan && i === 0 ? 'next' : ''} ${isPlan ? 'planned' : 'done'}">
+        <div class="pr-date"><input type="date" data-ghdate="${h.id}" value="${esc(h.date || '')}" title="Ändra datum">
+          <span class="small">${h.date ? fmtDay(h.date) : isPlan ? `Tillfälle ${i + 1}` : 'utan datum'}</span>
+          ${isPlan && i === 0 ? '<span class="tag next-tag">Nästa</span>' : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
+        <div class="pr-groups small">${roomsTxt}</div>
+        <div class="pr-acts">${isPlan ? `<button class="btn small-btn" data-gpdone="${h.id}" title="Tillfället har varit – flytta det till genomförda">✓ Genomfört</button>
+          ${h.date ? `<button class="btn small-btn" data-gppost="${h.id}" title="Lektionen föll bort – flytta tillfället till nästa datum och skjut fram resten av planen">↷ Skjut fram</button>` : ''}
+          <button class="icon" data-gpmove="${h.id}" data-dir="-1" title="Flytta upp" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon" data-gpmove="${h.id}" data-dir="1" title="Flytta ner" ${i === plan.length - 1 ? 'disabled' : ''}>↓</button>` : ''}
+          <button class="icon" data-ghedit="${h.id}" title="Ändra vilka som sitter var">✎</button><button class="icon danger" data-ghdel="${h.id}" title="Ta bort tillfället">×</button></div>
+      </div>`;
+    };
+    const planHtml = plan.length ? plan.map((h, i) => entryRow(h, i, true)).join('')
+      : '<p class="muted small">Inga planerade tillfällen. Lotta rum ovan och välj <b>Lägg till i planen</b>, eller använd <b>Planera flera tillfällen framåt</b>.</p>';
+    const doneList = st.hist.slice().reverse();
+    const doneHtml = doneList.length ? doneList.map((h, i) => entryRow(h, i, false)).join('') : '<p class="muted small">Inga genomförda tillfällen ännu. Har grupprummen redan använts kan du lägga in de tillfällena med <b>+ Registrera tidigare tillfälle</b>.</p>';
 
     const lastEntry = st.hist[st.hist.length - 1];
     const sizeOpt = (n, sel) => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n}</option>`;
@@ -390,6 +656,27 @@ window.Grupprum = (() => {
         <div class="row wrap gap"><button class="btn primary" data-gaction="lotta" ${active.length ? '' : 'disabled'}>🎲 Lotta rum</button>
           <span class="muted small">Ingen hamnar om möjligt i samma rum som förra gången, och den som suttit på ett ställe färre gånger går före.</span></div>
         ${resultHTML}
+        ${active.length ? `<details class="add-box plan-ahead" data-gdetails="ahead" ${openDetails.ahead ? 'open' : ''}><summary>📅 Planera flera tillfällen framåt</summary>
+          <p class="small muted">Appen lottar rum för de här grupperna flera gånger i följd – varje gång med hänsyn till de föregående, så att grupperna turas om – och lägger in tillfällena sist i planen.</p>
+          <div class="row wrap gap">
+            <label class="field">Antal tillfällen <input type="number" id="g-pn" min="1" max="20" value="${openDetails.pn || Math.max(2, Math.min(8, active.length))}" class="numin"></label>
+            <label class="field">Första datum <span class="muted small">(valfritt)</span><input type="date" id="g-pstart" value="${(() => { const ld = [...plan].reverse().find(h => h.date); return ld ? addDays(ld.date, planStep(plan)) : ''; })()}"></label>
+            <label class="field">Sedan var <input type="number" id="g-pint" min="1" max="60" value="${openDetails.pint || planStep(plan)}" class="numin"> dag</label>
+            <button class="btn primary" data-gaction="plan-ahead">Planera</button>
+          </div></details>` : ''}
+      </section>
+
+      <section class="card plan-card">
+        <div class="row between wrap"><h2 class="h">Grupprumsplan – ${esc(k.name)}</h2>
+          <div class="row wrap gap no-print">
+            <button class="btn" data-gaction="reg-past">+ Registrera tidigare tillfälle</button>
+            <button class="btn" data-gaction="print-plan" ${plan.length || st.hist.length ? '' : 'disabled'}>🖨 Skriv ut planen</button>
+            <button class="btn" data-gaction="copy-plan" ${plan.length || st.hist.length ? '' : 'disabled'}>📋 Kopiera planen</button>
+          </div></div>
+        <label class="check small no-print"><input type="checkbox" data-gwithdone ${openDetails.withDone ? 'checked' : ''}> Ta med genomförda tillfällen i utskrift och kopia</label>
+        <h3 class="h3">Kommande (${plan.length})</h3>
+        <div class="plan-list">${planHtml}</div>
+        <details class="add-box" data-gdetails="hist" ${openDetails.hist ? 'open' : ''}><summary>Genomförda tillfällen (${st.hist.length})</summary><div class="plan-list">${doneHtml}</div></details>
       </section>
 
       <section class="card">
@@ -400,6 +687,8 @@ window.Grupprum = (() => {
     v.querySelectorAll('details[data-gdetails]').forEach(d => d.addEventListener('toggle', () => { openDetails[d.dataset.gdetails] = d.open; }));
     const gs = $('#g-size', v); if (gs) gs.addEventListener('change', () => { openDetails.size = gs.value; });
     const rs = $('#g-rsize', v); if (rs) rs.addEventListener('change', () => { openDetails.rsize = +rs.value; });
+    const pn = $('#g-pn', v); if (pn) pn.addEventListener('change', () => { openDetails.pn = +pn.value; });
+    const pi = $('#g-pint', v); if (pi) pi.addEventListener('change', () => { openDetails.pint = +pi.value; });
   }
 
   // ---------- Händelser ----------
@@ -426,7 +715,7 @@ window.Grupprum = (() => {
         replaceGroups(c, mergeSingles(chunk(shuffle(presentIds(c)), +$('#g-rsize').value))); return done();
       }
       if (a === 'last-groups') {
-        const st = stats(c.classId), h = st.hist[st.hist.length - 1];
+        const st = stats(c.classId, null, true), h = st.hist[st.hist.length - 1];
         if (c.groups.some(g => g.studentIds.length) && !confirm('Ersätta grupperna du har nu?')) return true;
         const pres = new Set(presentIds(c));
         replaceGroups(c, h.groups.map(g => g.studentIds.filter(id => pres.has(id)))); return done();
@@ -437,22 +726,29 @@ window.Grupprum = (() => {
         if (err) { toast(err); return true; }
         done(); toast('Rummen är lottade!'); return true;
       }
-      if (a === 'save') {
-        const r = room(c.roomId);
-        const locs = locations(c, r);
-        const date = ($('#g-date') || {}).value || today();
+      if (a === 'save' || a === 'save-plan') {
+        const planned = a === 'save-plan';
+        const date = ($('#g-date') || {}).value || '';
         const note = (($('#g-note') || {}).value || '').trim();
-        const groups = c.groups.filter(g => g.studentIds.length);
-        const entry = {
-          id: B().uid(), classId: c.classId, roomId: c.roomId, date, note, created: new Date().toISOString(),
-          groups: groups.map(g => ({ name: g.name, studentIds: [...g.studentIds], loc: g.loc })),
-          locNames: Object.fromEntries(locs.map(l => [l.id, l.name]))
-        };
+        const entry = makeEntry(c, room(c.roomId), c.groups.filter(g => g.studentIds.length), { date, note, planned });
         S.gr.history.push(entry);
-        groups.forEach(g => { if (g.loc !== MAIN) g.studentIds.forEach(id => { const s = stu(id); if (s && s.grPromise) delete s.grPromise; }); });
+        if (!planned) clearPromises(entry);
         c.savedId = entry.id;
-        done(); toast('Tillfället är sparat i cirkulationsschemat.'); return true;
+        done(); toast(planned ? 'Tillfället är inlagt sist i planen.' : 'Tillfället är sparat i cirkulationsschemat.'); return true;
       }
+      if (a === 'plan-ahead') {
+        const n = Math.max(1, Math.min(20, parseInt(($('#g-pn') || {}).value, 10) || 1));
+        const every = Math.max(1, Math.min(60, parseInt(($('#g-pint') || {}).value, 10) || 7));
+        const start = ($('#g-pstart') || {}).value || '';
+        openDetails.pn = n; openDetails.pint = every;
+        const err = planAhead(c, room(c.roomId), n, start, every);
+        if (err) { toast(err); return true; }
+        openDetails.ahead = false;
+        done(); toast(`${n} ${n === 1 ? 'tillfälle är' : 'tillfällen är'} inlagda i planen.`); return true;
+      }
+      if (a === 'reg-past') { openEntryDialog(null); return true; }
+      if (a === 'print-plan') { printPlan(k, !!openDetails.withDone); return true; }
+      if (a === 'copy-plan') { copyPlan(k, !!openDetails.withDone); return true; }
       if (a === 'edit-room') { ui.roomId = c.roomId; ui.tab = 'klassrum'; render(); return true; }
       return true;
     }
@@ -477,6 +773,23 @@ window.Grupprum = (() => {
       if (c.savedId === h.id) c.savedId = null;
       return done();
     }
+    const gpd = t.closest('[data-gpdone]');
+    if (gpd) {
+      const h = S.gr.history.find(x => x.id === gpd.dataset.gpdone);
+      delete h.planned; delete h.order;
+      if (!h.date) h.date = today();
+      clearPromises(h);
+      toast('Tillfället är markerat som genomfört.'); return done();
+    }
+    const gpp = t.closest('[data-gppost]');
+    if (gpp) {
+      const h = S.gr.history.find(x => x.id === gpp.dataset.gppost);
+      postpone(h); toast(`Flyttat till ${fmtDay(h.date)} – resten av planen är framskjuten.`); return done();
+    }
+    const gpm = t.closest('[data-gpmove]');
+    if (gpm) { movePlan(S.gr.history.find(x => x.id === gpm.dataset.gpmove), +gpm.dataset.dir); return done(); }
+    const ged = t.closest('[data-ghedit]');
+    if (ged) { openEntryDialog(ged.dataset.ghedit); return true; }
     const sb = t.closest('[data-gstudent]');
     if (sb) { clickStudent(c, sb.dataset.gstudent); return done(); }
     const ab = t.closest('[data-gabsent]');
@@ -522,12 +835,19 @@ window.Grupprum = (() => {
       if (n > 0) c.caps[t.dataset.gcap] = clamp(n, 1, 20); else delete c.caps[t.dataset.gcap];
       changed(c); save(); render(); return true;
     }
+    if (t.matches('[data-ghdate]')) {
+      const { S } = B();
+      const h = S.gr.history.find(x => x.id === t.dataset.ghdate);
+      if (h) { h.date = t.value || ''; save(); render(); }
+      return true;
+    }
+    if (t.matches('[data-gwithdone]')) { openDetails.withDone = t.checked; return true; }
     if (t.matches('[data-gassign]')) {
       const g = c.groups.find(x => x.id === t.dataset.gassign);
       g.loc = t.value || null;
       changed(c); save(); render(); return true;
     }
-    return !!t.closest('[data-gdetails], #g-size, #g-rsize, #g-date, #g-note');
+    return !!t.closest('[data-gdetails], #g-size, #g-rsize, #g-date, #g-note, #g-pn, #g-pstart, #g-pint');
   }
 
   return { render, onClick, onChange };
