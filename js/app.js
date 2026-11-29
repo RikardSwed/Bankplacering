@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '1.13.1';
+  const APP_VERSION = '1.14.0';
   const CHANGELOG = [
+    { v: '1.14.0', date: '2026-11-29', items: [
+      '<b>Sal och lediga grupprum per lektionsdag</b> när du planerar per vecka: t.ex. tisdag i en sal där bara ett grupprum är ledigt, torsdag i en annan sal. Inställningarna sparas för klassen.',
+      'Rättvisan räknas över alla salar, så turerna blir jämna även när klassen har olika salar.',
+      'Har lektionerna olika salar visas salen under datumet i planen, utskriften och kopian.'
+    ] },
     { v: '1.13.1', date: '2026-11-29', items: [
       'Utskriften och kopian av grupprumsplanen visar inte längre "nästa" – planen kan ligga ute utan att bli fel när tiden går.',
       'I appen är <i>Nästa</i> nu den första lektionen från och med idag. Planerade lektioner vars datum passerat märks <i>Passerat</i>.',

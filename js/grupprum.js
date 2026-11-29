@@ -315,14 +315,32 @@ window.Grupprum = (() => {
     for (let i = 0; i < n; i++) { dates.push(date); if (date) date = addDays(date, every); }
     return planDates(c, r, dates);
   }
+  // Veckodag för ett datum: 1 = måndag … 7 = söndag
+  const weekdayOf = iso => ((new Date(iso + 'T12:00').getDay() + 6) % 7) + 1;
+  // Förutsättningar för en lektionsdag: vilken sal, och vilka grupprum som INTE är lediga
+  function lessonSetup(k, c, day) {
+    const { room } = B();
+    const L = (k.grLessons || {})[day];
+    const r = (L && room(L.roomId)) || room(c.roomId);
+    const ids = (r.groupRooms || []).map(g => g.id);
+    const off = L ? (L.off || []).filter(id => ids.includes(id)) : (r.id === c.roomId ? c.unavailable.filter(id => ids.includes(id)) : []);
+    return { room: r, roomId: r.id, off };
+  }
+  // En tillfällig kopia av grupprumsläget med en viss sal och vissa lediga rum
+  const withSetup = (c, L) => Object.assign({}, c, { roomId: L.roomId, unavailable: L.off, caps: L.roomId === c.roomId ? c.caps : {} });
+
   // Lottar ett tillfälle per datum, i datumordning, och lägger in dem i planen.
-  function planDates(c, r, dates) {
+  // setupFor(date) kan ge sal och lediga grupprum för just den lektionen.
+  function planDates(c, r, dates, setupFor) {
     const { S } = B();
     let last = null;
     for (const date of dates) {
-      const err = lotta(c, r);
-      if (err) return err;
-      last = makeEntry(c, r, c.groups.filter(g => g.studentIds.length), { date, planned: true });
+      const L = setupFor && date ? setupFor(date) : null;
+      const c2 = L ? withSetup(c, L) : c;
+      const r2 = L ? L.room : r;
+      const err = lotta(c2, r2);
+      if (err) return (date ? `${longDay(date)}: ` : '') + err;
+      last = makeEntry(c2, r2, c.groups.filter(g => g.studentIds.length), { date, planned: true });
       S.gr.history.push(last);
     }
     // Planen hålls i datumordning
@@ -377,6 +395,14 @@ window.Grupprum = (() => {
     const refOrder = [];
     rows.forEach(({ h }) => Object.keys(h.locNames || {}).forEach(id => { if (!refOrder.includes(id)) refOrder.push(id); }));
     locIds.sort((x, y) => (refOrder.indexOf(x) + 1 || 999) - (refOrder.indexOf(y) + 1 || 999));
+    // Flera salar: samma grupprumsnamn i olika salar får salens namn efter sig, och salen står vid datumet
+    const roomOfLoc = {};
+    rows.forEach(({ h }) => h.groups.forEach(g => { if (g.loc !== MAIN) roomOfLoc[g.loc] = h.roomId; }));
+    const roomName = id => (B().room(id) || {}).name || '';
+    const multiRoom = new Set(rows.map(({ h }) => h.roomId)).size > 1;
+    locIds.forEach(id => {
+      if (locIds.some(o => o !== id && locNames[o] === locNames[id]) && roomName(roomOfLoc[id])) locNames[id] = `${locNames[id]} (${roomName(roomOfLoc[id])})`;
+    });
     const dateTxt = (h, i) => (h.date ? longDay(h.date) : `Tillfälle ${i + 1}`);
     let lastW = null;
     const weekRow = h => {
@@ -390,11 +416,11 @@ window.Grupprum = (() => {
       .map(g => ({ name: g.name || '', names: g.studentIds.map(nm) }));
     const html = `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:11pt">
       <thead><tr><th style="border:1px solid #999;padding:6px 8px;background:#eee;text-align:left">Datum</th>${locIds.map(id => `<th style="border:1px solid #999;padding:6px 8px;background:#eee;text-align:left">${esc(locNames[id])}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(({ h, done: d }, i) => `${weekRow(h)}<tr${d ? ' style="color:#888"' : ''}><td style="border:1px solid #999;padding:6px 8px;vertical-align:top;white-space:nowrap"><b>${esc(dateTxt(h, i))}</b>${d ? '<br><small>✓ genomfört</small>' : ''}${h.note ? `<br><small>${esc(h.note)}</small>` : ''}</td>${
+      <tbody>${rows.map(({ h, done: d }, i) => `${weekRow(h)}<tr${d ? ' style="color:#888"' : ''}><td style="border:1px solid #999;padding:6px 8px;vertical-align:top;white-space:nowrap"><b>${esc(dateTxt(h, i))}</b>${multiRoom && roomName(h.roomId) ? `<br><small>${esc(roomName(h.roomId))}</small>` : ''}${d ? '<br><small>✓ genomfört</small>' : ''}${h.note ? `<br><small>${esc(h.note)}</small>` : ''}</td>${
         locIds.map(id => `<td style="border:1px solid #999;padding:6px 8px;vertical-align:top">${cell(h, id).map(g => `${g.name ? `<b>${esc(g.name)}:</b> ` : ''}${esc(g.names.join(', '))}`).join('<br>') || '–'}</td>`).join('')
       }</tr>`).join('')}</tbody></table>`;
     lastW = null;
-    const text = rows.map(({ h, done: d }, i) => `${(() => { if (!h.date) return ''; const w = isoWeek(h.date).week; if (w === lastW) return ''; lastW = w; return `VECKA ${w}\n`; })()}${dateTxt(h, i)}${d ? ' (genomfört)' : ''}${h.note ? ' – ' + h.note : ''}\n` +
+    const text = rows.map(({ h, done: d }, i) => `${(() => { if (!h.date) return ''; const w = isoWeek(h.date).week; if (w === lastW) return ''; lastW = w; return `VECKA ${w}\n`; })()}${dateTxt(h, i)}${multiRoom && roomName(h.roomId) ? ', ' + roomName(h.roomId) : ''}${d ? ' (genomfört)' : ''}${h.note ? ' – ' + h.note : ''}\n` +
       locIds.map(id => { const gs = cell(h, id); return gs.length ? `  ${locNames[id]}: ${gs.map(g => (g.name ? g.name + ': ' : '') + g.names.join(', ')).join(' / ')}` : ''; }).filter(Boolean).join('\n')).join('\n\n');
     return { html, text, count: rows.length };
   }
@@ -647,6 +673,7 @@ window.Grupprum = (() => {
     // Planen: kommande och genomförda tillfällen
     // "Nästa" = första planerade lektionen från och med idag (eller utan datum)
     const nextPlanId = (plan.find(h => !h.date || h.date >= today()) || {}).id;
+    const multiRoomApp = new Set(plan.concat(st.hist).map(h => h.roomId)).size > 1;
     const entryRow = (h, i, isPlan) => {
       const er = entryRooms(h, nm, locName);
       const roomsTxt = [...er.byLoc.entries()].filter(([loc]) => loc !== MAIN)
@@ -656,7 +683,7 @@ window.Grupprum = (() => {
       return `<div class="plan-row ${isNext ? 'next' : ''} ${isPlan ? 'planned' : 'done'} ${overdue ? 'overdue' : ''}">
         <div class="pr-date"><input type="date" data-ghdate="${h.id}" value="${esc(h.date || '')}" title="Ändra datum">
           <span class="small">${h.date ? esc(longDay(h.date)) : isPlan ? `Tillfälle ${i + 1}` : 'utan datum'}</span>
-          ${isNext ? '<span class="tag next-tag">Nästa</span>' : ''}${overdue ? '<span class="tag warn-tag" title="Datumet har passerat – markera som genomfört, skjut fram eller ta bort">Passerat</span>' : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
+          ${isNext ? '<span class="tag next-tag">Nästa</span>' : ''}${overdue ? '<span class="tag warn-tag" title="Datumet har passerat – markera som genomfört, skjut fram eller ta bort">Passerat</span>' : ''}${multiRoomApp && room(h.roomId) ? `<div class="small muted">${esc(room(h.roomId).name)}</div>` : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
         <div class="pr-groups small">${roomsTxt}</div>
         <div class="pr-acts">${isPlan ? `<button class="btn small-btn" data-gpdone="${h.id}" title="Tillfället har varit – flytta det till genomförda">✓ Genomfört</button>
           ${h.date ? `<button class="btn small-btn" data-gppost="${h.id}" title="Lektionen föll bort – flytta tillfället till nästa datum och skjut fram resten av planen">↷ Skjut fram</button>` : ''}
@@ -740,6 +767,24 @@ window.Grupprum = (() => {
               <label class="field">till vecka <input type="number" id="g-wto" min="1" max="53" value="${wTo}" class="numin"></label>
               <button class="btn primary" data-gaction="plan-weeks" ${fresh.length ? '' : 'disabled'}>Lotta ${fresh.length} ${fresh.length === 1 ? 'lektion' : 'lektioner'}</button>
             </div>
+            ${days.length ? `<div class="lesson-setup">
+              <div class="small"><b>Sal och lediga grupprum per lektion</b> <span class="muted">– klicka på ett grupprum för att markera att det inte brukar vara ledigt den dagen.</span></div>
+              ${days.map(d => {
+                const L = lessonSetup(k, c, d);
+                const lc = locations(withSetup(c, L), L.room);
+                const freeSlots = lc.filter(l => l.available).reduce((a2, l) => a2 + (l.cap == null ? 99 : l.cap), 0);
+                const nGR = lc.filter(l => !l.main && l.available).length;
+                return `<div class="ls-row">
+                  <b class="ls-day">${WD[d - 1]}</b>
+                  <label class="small">Sal <select data-glroom="${d}">${S.rooms.map(rr => `<option value="${rr.id}" ${rr.id === L.roomId ? 'selected' : ''}>${esc(rr.name)}</option>`).join('')}</select></label>
+                  <span class="ls-rooms">${(L.room.groupRooms || []).length ? L.room.groupRooms.map(g => {
+                    const on = !L.off.includes(g.id);
+                    return `<label class="daybox gbox ${on ? 'on' : ''}" title="${on ? 'Ledigt – klicka om det inte brukar vara ledigt' : 'Inte ledigt – klicka för att göra det ledigt'}"><input type="checkbox" data-glavail="${d}" data-loc="${g.id}" ${on ? 'checked' : ''}>${on ? '' : '✕ '}${esc(g.name)}</label>`;
+                  }).join('') : '<span class="small warn-text">Salen har inga grupprum</span>'}</span>
+                  <span class="small ${freeSlots < active.length ? 'bad-text' : 'muted'}">${nGR} ${nGR === 1 ? 'grupprum' : 'grupprum'} ledigt${freeSlots < active.length ? ` – för lite plats för ${active.length} grupper` : ''}</span>
+                </div>`;
+              }).join('')}
+            </div>` : ''}
             ${!days.length ? '<p class="small warn-text">Välj vilka dagar klassen har lektion. Appen kommer ihåg dagarna för klassen.</p>' : `<div class="pweek-prev small">${[...byWeek.entries()].map(([w, ds]) => `<div><b>v. ${w}</b> ${ds.map(d => `<span class="${taken.has(d) ? 'muted taken' : ''}" ${taken.has(d) ? 'title="Det finns redan ett tillfälle detta datum – hoppas över"' : ''}>${esc(longDay(d))}</span>`).join(' · ')}</div>`).join('')}</div>
               ${dates.length > fresh.length ? '<p class="small muted">Överstrukna datum har redan ett tillfälle och hoppas över.</p>' : ''}`}
             <p class="small muted">En lektion som faller bort tar du bort med × i planen – eller använder ↷ Skjut fram.</p>` : `
@@ -839,8 +884,8 @@ window.Grupprum = (() => {
         const taken = new Set(S.gr.history.filter(h => h.classId === c.classId && h.date).map(h => h.date));
         const fresh = dates.filter(d => !taken.has(d));
         if (!fresh.length) { toast('Inga nya lektionsdatum att lotta.'); return true; }
-        const err = planDates(c, room(c.roomId), fresh);
-        if (err) { toast(err); return true; }
+        const err = planDates(c, room(c.roomId), fresh, d => lessonSetup(k, c, weekdayOf(d)));
+        if (err) { toast(err); done(); return true; }
         openDetails.ahead = false;
         done(); toast(`${fresh.length} lektioner är lottade och inlagda i planen.`); return true;
       }
@@ -948,6 +993,16 @@ window.Grupprum = (() => {
       const set = new Set(k.grDays || []);
       if (t.checked) set.add(d); else set.delete(d);
       k.grDays = [...set].sort();
+      save(); render(); return true;
+    }
+    if (t.matches('[data-glroom], [data-glavail]')) {
+      const k = B().klass(c.classId);
+      const d = +(t.dataset.glroom || t.dataset.glavail);
+      const cur0 = lessonSetup(k, c, d);
+      k.grLessons = k.grLessons || {};
+      const L = k.grLessons[d] = { roomId: cur0.roomId, off: [...cur0.off] };
+      if (t.matches('[data-glroom]')) { L.roomId = t.value; L.off = []; }
+      else { const id = t.dataset.loc; L.off = t.checked ? L.off.filter(x => x !== id) : [...L.off, id]; }
       save(); render(); return true;
     }
     if (t.matches('#g-wfrom, #g-wto')) {

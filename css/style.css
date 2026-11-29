@@ -704,3 +704,11 @@ tr.review > td { background: #fff7e0; }
 .week-head { font-weight: 700; font-size: 13px; color: #3c6e5e; margin: 8px 0 0; padding-left: 2px; }
 .tag.warn-tag { background: #f3d9a4; color: #6b4a00; }
 .plan-row.overdue { border-style: dashed; }
+/* v1.14 – sal och lediga grupprum per lektion */
+.lesson-setup { display: grid; gap: 6px; margin: 10px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.ls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 6px; border-top: 1px solid #f0ebe0; }
+.ls-row:first-of-type { border-top: 0; }
+.ls-day { min-width: 72px; }
+.ls-rooms { display: flex; flex-wrap: wrap; gap: 4px; }
+.daybox.gbox { min-width: 0; }
+.daybox.gbox:not(.on) { color: #9a3b2e; border-style: dashed; background: #fbf3f1; }
