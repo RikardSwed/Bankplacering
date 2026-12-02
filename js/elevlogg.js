@@ -57,8 +57,52 @@
     if (!Array.isArray(L.behaviors)) L.behaviors = DEFAULT_BEHAVIORS.map(([kind, label, subject]) => ({ id: uid(), kind, label, subject: subject || '' }));
     if (!L.classSubject) L.classSubject = {};
     if (!L.classSource) L.classSource = {};
+    if (!Array.isArray(L.contexts)) L.contexts = DEFAULT_CONTEXTS.map(label => ({ id: uid(), label }));
+    if (!Array.isArray(L.actions)) {
+      L.actions = [];
+      DEFAULT_ACTIONS.forEach(([beh, type, text]) => {
+        const b = beh ? L.behaviors.find(x => x.label === beh) : null;
+        if (beh && !b) return;
+        L.actions.push({ id: uid(), behaviorId: b ? b.id : '', type, text });
+      });
+    }
     return L;
   }
+  // Vad hände precis innan / i vilken situation
+  const DEFAULT_CONTEXTS = ['Genomgång', 'Eget arbete', 'Grupparbete', 'Lektionsstart', 'Övergång mellan moment', 'Slutet av lektionen',
+    'Otydlig instruktion', 'Svår uppgift', 'Väntade på hjälp', 'Klar med uppgiften', 'Efter rast'];
+  // Åtgärdsbank: i stunden (hantera), förebygga (innan det händer) och relation
+  const ACTION_TYPES = [['stund', '⚡ I stunden', 'Hur du hanterar det när det händer'], ['forebygg', '🧭 Förebygga', 'Vad du kan göra innan, så att det inte händer'], ['relation', '🤝 Relation', 'Bygga relation med eleven']];
+  const DEFAULT_ACTIONS = [
+    ['', 'stund', 'Gå fram och stå nära eleven – utan att avbryta undervisningen'],
+    ['', 'stund', 'Diskret, kort tillsägelse med namn – säg vad eleven ska göra, inte vad hen inte ska göra'],
+    ['', 'stund', 'Ge eleven ett val: "Du kan jobba här eller vid bordet där borta"'],
+    ['', 'stund', 'Kort samtal efter lektionen i stället för inför klassen'],
+    ['', 'forebygg', 'Tydlig struktur på tavlan: vad, hur länge, vad gör jag när jag är klar'],
+    ['', 'forebygg', 'Dela upp uppgiften i mindre steg och kolla in tidigt'],
+    ['', 'forebygg', 'Ändra placeringen – nära läraren eller bort från den eleven pratar med'],
+    ['', 'forebygg', 'Bekräfta det som fungerar – minst fyra positiva till en korrigering'],
+    ['', 'relation', 'Hälsa vid dörren med namn och några ord'],
+    ['', 'relation', 'Småprata på rasten om något eleven är intresserad av'],
+    ['', 'relation', 'Fråga om något eleven berättat förra gången'],
+    ['', 'relation', 'Ge ett positivt besked hem'],
+    ['Pratar under genomgång', 'stund', 'Paus i meningen och blick mot eleven – vänta tills det är tyst'],
+    ['Pratar under genomgång', 'forebygg', 'Korta genomgångar (5–7 min) och avbryt med "vänd dig till grannen"-pauser'],
+    ['Pratar under genomgång', 'forebygg', 'Tydlig signal för när det är genomgång och när det är prattid'],
+    ['Stör andra', 'stund', 'Lugnt flytta eleven till en annan plats för resten av lektionen'],
+    ['Stör andra', 'forebygg', 'Ge eleven en uppgift eller roll i början av lektionen'],
+    ['Gungar på stolen', 'stund', 'Ickeverbal signal (handrörelse) som ni kommit överens om'],
+    ['Gungar på stolen', 'forebygg', 'Rörelsepaus mitt i lektionen'],
+    ['Mobilen', 'stund', 'Be eleven lägga mobilen i lådan/väskan – lugnt och kort'],
+    ['Mobilen', 'forebygg', 'Mobilerna samlas in eller läggs undan vid lektionsstart, varje gång'],
+    ['Datorn – gör annat än uppgiften', 'stund', 'Stå bakom eleven en stund och fråga hur det går med uppgiften'],
+    ['Datorn – gör annat än uppgiften', 'forebygg', 'Tydligt vad som ska vara öppet på skärmen, och en delmål-kontroll efter 10 min'],
+    ['Arbetar inte', 'stund', 'Hjälp eleven igång med första steget och gå sedan vidare'],
+    ['Arbetar inte', 'forebygg', 'Kolla att uppgiften har rätt svårighetsgrad och att instruktionen finns skriftligt'],
+    ['Kommer sent', 'stund', 'Hälsa välkommen kort och hänvisa till uppgiften på tavlan – ta det efteråt'],
+    ['Kommer sent', 'forebygg', 'Starta med en kort uppgift som "lönar sig" att vara i tid till']
+  ];
+  const REL_LEVELS = [[1, 'Svag'], [2, 'Osäker'], [3, 'Bra'], [4, 'Mycket bra']];
   const RESPONSES = [['', 'Ingen tillsägelse'], ['direct', 'Rättade sig direkt'], ['after', 'Rättade sig efter flera'], ['not', 'Rättade sig inte']];
   const RESP_LABEL = Object.fromEntries(RESPONSES);
 
@@ -128,8 +172,9 @@
     const L = cfg();
     if (!st.subject || !L.subjects.includes(st.subject)) st.subject = L.classSubject[st.classId] || L.subjects[0] || '';
   }
+  const isEvent = e => e.kind === 'neg' || e.kind === 'pos';
   function filtered(list) {
-    return list.filter(e => (st.kind === 'all' || e.kind === st.kind) && (st.subj === 'all' || e.subject === st.subj) && (!st.onlyFollow || (e.followUp && !e.followDone)));
+    return list.filter(e => isEvent(e) && (st.kind === 'all' || e.kind === st.kind) && (st.subj === 'all' || e.subject === st.subj) && (!st.onlyFollow || (e.followUp && !e.followDone)));
   }
   function periodStart() {
     const t = today();
@@ -146,7 +191,7 @@
     const { esc } = B();
     ensureClass();
     if (!loaded) { v.innerHTML = '<section class="card"><p class="muted">Läser in elevloggen …</p></section>'; return; }
-    const tabs = [['lektion', '✏️ Lektion'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['inst', '⚙️ Inställningar']];
+    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['relation', '🤝 Relation'], ['inst', '⚙️ Inställningar']];
     const follow = entries.filter(e => e.followUp && !e.followDone).length;
     v.innerHTML = `<div class="wrap elog">
       <section class="card elog-head">
@@ -158,7 +203,7 @@
       <div id="elog-body"></div>
     </div>`;
     const body = $('#elog-body', v);
-    ({ lektion: renderLesson, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings }[st.view] || renderLesson)(body);
+    ({ lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings }[st.view] || renderLesson)(body);
   }
 
   function classSelect() {
@@ -187,6 +232,7 @@
       <div class="ee-what">
         <div><span class="ee-kind">${e.kind === 'pos' ? '＋' : '－'}</span> ${ctx.hideName && !involved ? '' : `<b>${esc(nm(e.studentId))}</b> – `}${esc(labelOf(e))}${involved ? ' <span class="tag inv-tag">inblandad</span>' : ''}</div>
         ${(e.others || []).length ? `<div class="small">med ${e.others.map(id => esc(nm(id))).join(', ')}</div>` : ''}
+        ${(e.context || []).length ? `<div class="small muted">Situation: ${e.context.map(ctxLabel).map(esc).join(', ')}</div>` : ''}
         ${e.response ? `<div class="small resp ${e.response}">${esc(RESP_LABEL[e.response])}</div>` : ''}
         ${e.action ? `<div class="small"><span class="muted">Åtgärd:</span> ${esc(e.action)}</div>` : ''}
         ${e.note ? `<div class="small ee-note">${esc(e.note)}</div>` : ''}
@@ -206,7 +252,7 @@
     if (!k) { body.innerHTML = '<section class="card"><p>Lägg till en klass under <b>Klasser</b> först.</p></section>'; return; }
     const { p, opts } = placementFor(k.id);
     const t = today();
-    const todays = entries.filter(e => e.date === t && e.classId === k.id).sort((a, b) => (b.ts + (b.created || '')).localeCompare(a.ts + (a.created || '')));
+    const todays = entries.filter(e => isEvent(e) && e.date === t && e.classId === k.id).sort((a, b) => (b.ts + (b.created || '')).localeCompare(a.ts + (a.created || '')));
     const cnt = new Map();
     todays.forEach(e => { const c = cnt.get(e.studentId) || { pos: 0, neg: 0 }; c[e.kind]++; cnt.set(e.studentId, c); });
     const badge = sid => { const c = cnt.get(sid); return c ? `<span class="elb">${c.pos ? `<i class="p">+${c.pos}</i>` : ''}${c.neg ? `<i class="n">−${c.neg}</i>` : ''}</span>` : ''; };
@@ -217,7 +263,7 @@
       const seatHTML = seatId => {
         const sid = p.assignment[seatId];
         if (!sid || !sById.has(sid)) return '<div class="seat empty"></div>';
-        return `<div class="seat filled elseat" data-ellog="${sid}"><span class="nm">${esc(sById.get(sid).name)}</span>${badge(sid)}</div>`;
+        return `<div class="seat filled elseat" data-ellog="${sid}"><span class="nm">${esc(sById.get(sid).name)}</span>${badge(sid)}${relNeeds(sid).length ? '<span class="relmark" title="Förslag: bygg relation">🤝</span>' : ''}</div>`;
       };
       map = `<div class="gmap elmap">${roomGrid(r, { edit: false, seatHTML })}</div>`;
     }
@@ -284,6 +330,8 @@
           <h3 class="h3">Negativa per veckodag</h3><div class="wd-row">${wd.map((n, i) => `<span class="wd ${n ? 'has' : ''}" title="${WD[i]}">${WD[i].slice(0, 2)}<b>${n}</b></span>`).join('')}</div></div>
       </div>
     </section>
+    ${relationCard(s, k)}
+    ${plansCard(s)}
     <section class="card"><h3 class="h3">Tidslinje (${list.length})</h3>
       ${list.length ? `<div class="elog-list">${list.map(e => entryHTML(e, { idx, forStudent: s.id, hideName: true })).join('')}</div>` : '<p class="muted small">Inga händelser under perioden.</p>'}
     </section>` : ''}`;
@@ -375,6 +423,17 @@
       <div class="beh-cols"><div><h3 class="h3">Negativa</h3>${behList('neg')}<button class="btn small-btn" data-elbehadd="neg">+ Lägg till</button></div>
         <div><h3 class="h3">Positiva</h3>${behList('pos')}<button class="btn small-btn" data-elbehadd="pos">+ Lägg till</button></div></div>
     </section>
+    <section class="card"><h2 class="h">Situationer – vad hände precis innan?</h2>
+      <p class="small muted">Valen du kan kryssa i när du antecknar. De hjälper dig se <i>när</i> saker brukar hända – och därmed vad som kan förebyggas.</p>
+      ${L.contexts.map(c => `<div class="beh-row ${c.hidden ? 'hidden-beh' : ''}"><input value="${esc(c.label)}" data-elctxlabel="${c.id}"><button class="btn small-btn ghost" data-elctxhide="${c.id}">${c.hidden ? 'Visa' : 'Dölj'}</button></div>`).join('')}
+      <button class="btn small-btn" data-elctxadd>+ Lägg till</button>
+    </section>
+    <section class="card"><h2 class="h">Allmänna åtgärder</h2>
+      <p class="small muted">Åtgärder som passar för de flesta beteenden. Åtgärder för ett visst beteende lägger du till under <b>⚡ Händelser</b> – klicka på händelsen.</p>
+      <div class="bank">${ACTION_TYPES.map(([type, title, help]) => `<div class="bank-col"><b>${title}</b><div class="small muted">${help}</div>
+        ${L.actions.filter(a => a.type === type && !a.behaviorId).map(a => `<div class="bank-item">${esc(a.text)} <button class="xbtn" data-elactdel="${a.id}" title="Ta bort">×</button></div>`).join('')}
+        <div class="row gap"><input class="grow" data-elactnew="${type}" placeholder="Ny åtgärd …"><button class="btn small-btn" data-elactadd="${type}" data-beh="">+</button></div></div>`).join('')}</div>
+    </section>
     <section class="card"><h2 class="h">Ämnen</h2>
       <div class="chips">${L.subjects.map(s => `<span class="chip">${esc(s)} <button class="xbtn" data-elsubjdel="${esc(s)}" title="Ta bort ämnet">×</button></span>`).join('')}</div>
       <div class="row gap"><input id="el-newsubj" placeholder="Nytt ämne"><button class="btn" data-elsubjadd>Lägg till</button></div>
@@ -406,7 +465,8 @@
       created: now.toISOString(), kind: 'neg', behaviorId: null, others: [], response: '', action: '', note: '', followUp: false,
       neighbors: nb.close, placement: p ? p.name : ''
     };
-    let showAll = false, adding = false;
+    let showAll = false, adding = false, addingCtx = false;
+    if (!d.context) d.context = [];
     const m = $('#modal');
     const prevActions = [...new Set(entries.map(e => e.action).filter(Boolean))].slice(-40);
     const draw = () => {
@@ -422,7 +482,11 @@
         <div class="fsec"><b class="small">Med vem?</b> <span class="small muted">${nb.close.length ? 'bänkgrannar först' : ''}</span>
           <div class="chips">${near.map(id => `<button type="button" class="chip ${d.others.includes(id) ? 'on' : ''} ${nb.close.includes(id) ? 'nb' : ''}" data-fother="${id}">${esc(nm(id))}</button>`).join('')}
             ${showAll ? others.map(x => `<button type="button" class="chip ${d.others.includes(x.id) ? 'on' : ''}" data-fother="${x.id}">${esc(x.name)}</button>`).join('') : `<button type="button" class="chip ghostchip" data-fshowall>Alla i klassen …</button>`}</div></div>
+        <div class="fsec"><b class="small">${d.kind === 'neg' ? 'Vad hände precis innan / i vilken situation?' : 'I vilken situation?'}</b> <span class="small muted">(valfritt – hjälper dig se varför)</span>
+          <div class="chips">${L.contexts.filter(c => !c.hidden).map(c => `<button type="button" class="chip ${(d.context || []).includes(c.id) ? 'on' : ''}" data-fctx="${c.id}">${esc(c.label)}</button>`).join('')}
+            ${addingCtx ? `<span class="newbeh"><input id="f-newctx" placeholder="Annan situation"><button type="button" class="btn small-btn primary" data-fnewctx>Lägg till</button></span>` : '<button type="button" class="chip ghostchip" data-faddctx>+ Annat</button>'}</div></div>
         ${d.kind === 'neg' ? `<div class="fsec"><b class="small">Tillsägelse</b><div class="seg sm respseg">${RESPONSES.map(([v2, l]) => `<button type="button" class="${d.response === v2 ? 'on' : ''}" data-fresp="${v2}">${l}</button>`).join('')}</div></div>` : ''}
+        ${d.kind === 'neg' && d.behaviorId ? (() => { const sug = actionsFor(d.behaviorId, 'stund').slice(0, 4); const plan = planFor(sid, d.behaviorId); return (plan ? `<div class="fsec plan-box"><b class="small">Din plan för ${esc(info.s.name)}:</b><div class="small ee-note">${esc(plan)}</div></div>` : '') + (sug.length ? `<div class="fsec"><b class="small">Förslag i stunden</b><div class="chips">${sug.map(a => `<button type="button" class="chip sugchip" data-fsug="${a.id}">${esc(a.text)}</button>`).join('')}</div></div>` : ''); })() : ''}
         <div class="row wrap gap">
           <label class="field grow">Åtgärd <span class="muted small">(valfritt)</span><input data-ffield="action" value="${esc(d.action)}" list="f-actions" placeholder="t.ex. flyttade eleven, samtal efter lektionen"><datalist id="f-actions">${prevActions.map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
         </div>
@@ -451,6 +515,10 @@
       const ob = t.closest('[data-fother]'); if (ob) { const id = ob.dataset.fother; d.others = d.others.includes(id) ? d.others.filter(x => x !== id) : [...d.others, id]; draw(); return; }
       if (t.closest('[data-fshowall]')) { showAll = true; draw(); return; }
       const rb = t.closest('[data-fresp]'); if (rb) { d.response = rb.dataset.fresp; draw(); return; }
+      const cb = t.closest('[data-fctx]'); if (cb) { const id = cb.dataset.fctx; d.context = d.context.includes(id) ? d.context.filter(x => x !== id) : [...d.context, id]; draw(); return; }
+      if (t.closest('[data-faddctx]')) { addingCtx = true; draw(); setTimeout(() => { const i = $('#f-newctx'); if (i) i.focus(); }, 0); return; }
+      if (t.closest('[data-fnewctx]')) { const label = ($('#f-newctx').value || '').trim(); if (!label) return; const c = { id: uid(), label }; L.contexts.push(c); B().save(); d.context.push(c.id); addingCtx = false; draw(); return; }
+      const sg = t.closest('[data-fsug]'); if (sg) { const a = L.actions.find(x => x.id === sg.dataset.fsug); if (a) d.action = a.text; draw(); return; }
       if (t.closest('[data-fsave]')) {
         if (!d.behaviorId && !d.note.trim()) { toast('Välj vad som hände – eller skriv en anteckning.'); return; }
         const b = behaviorOf(d.behaviorId);
@@ -467,6 +535,158 @@
     if (!m.open) m.showModal();
   }
 
+  // ---------- Åtgärdsbank, situation, planer ----------
+  const ctxLabel = id => (cfg().contexts.find(c => c.id === id) || {}).label || '?';
+  // Åtgärder för ett beteende (egna först, sedan allmänna)
+  function actionsFor(behaviorId, type) {
+    const A = cfg().actions.filter(a => (!type || a.type === type));
+    return A.filter(a => a.behaviorId === behaviorId).concat(A.filter(a => !a.behaviorId));
+  }
+  // Elevens egen plan för ett beteende ("när X händer, gör …")
+  function profile(sid) { return entries.find(e => e.id === 'profile:' + sid) || null; }
+  function saveProfile(sid, patch) {
+    const p = Object.assign({ id: 'profile:' + sid, kind: 'profile', studentId: sid, date: today(), ts: today() + 'T00:00' }, profile(sid) || {}, patch);
+    put(p); return p;
+  }
+  function planFor(sid, behaviorId) { const p = profile(sid); return p && p.plans && p.plans[behaviorId] ? p.plans[behaviorId] : ''; }
+
+  // ---------- Relation ----------
+  function relNeeds(sid) {
+    const p = profile(sid);
+    const lvl = p && p.level;
+    const since30 = addDays(today(), -29), since21 = addDays(today(), -20);
+    const neg30 = entries.filter(e => e.studentId === sid && e.kind === 'neg' && e.date >= since30).length;
+    const lastRel = entries.filter(e => e.studentId === sid && e.kind === 'rel').map(e => e.date).sort().pop();
+    const out = [];
+    if (lvl && lvl <= 2) out.push(`relationen bedömd som ${REL_LEVELS[lvl - 1][1].toLowerCase()}`);
+    if (neg30 >= 3 && (!lastRel || lastRel < since21)) out.push(`${neg30} negativa senaste 30 dagarna och ingen relationsinsats på tre veckor`);
+    else if (!lvl && neg30 >= 2) out.push(`${neg30} negativa senaste 30 dagarna – relationen är inte bedömd`);
+    return out;
+  }
+  function relSuggestCount() {
+    let n = 0;
+    B().S.classes.forEach(k => k.students.forEach(s => { if (relNeeds(s.id).length) n++; }));
+    return n;
+  }
+  function relationCard(s, k) {
+    const { esc } = B();
+    const p = profile(s.id) || {};
+    const ins = entries.filter(e => e.studentId === s.id && e.kind === 'rel').sort((a, b) => b.ts.localeCompare(a.ts));
+    const hist = entries.filter(e => e.studentId === s.id && e.kind === 'relrate').sort((a, b) => a.ts.localeCompare(b.ts));
+    const needs = relNeeds(s.id);
+    return `<section class="card rel-card"><div class="row between wrap"><h3 class="h3">🤝 Relation</h3>
+        <div class="seg sm relseg">${REL_LEVELS.map(([v2, l]) => `<button class="${p.level === v2 ? 'on lv' + v2 : ''}" data-elrel="${s.id}" data-lv="${v2}">${l}</button>`).join('')}</div></div>
+      <p class="small muted">Hur bedömer du relationen med ${esc(s.name)} just nu? ${p.levelDate ? `Senast bedömd ${esc(shortDay(p.levelDate))}.` : 'Inte bedömd ännu.'}${hist.length > 1 ? ` Tidigare: ${hist.slice(-5, -1).map(h => `${REL_LEVELS[h.level - 1][1].toLowerCase()} (${shortDay(h.date)})`).join(', ')}.` : ''}</p>
+      ${needs.length ? `<div class="rel-sug">💡 <b>Förslag: bygg relation med ${esc(s.name)}</b> – ${needs.map(esc).join('; ')}.<div class="small">${actionsFor('', 'relation').slice(0, 3).map(a => '• ' + esc(a.text)).join('<br>')}</div></div>` : ''}
+      <label class="field">Intressen och sånt att prata om <textarea data-elinterests="${s.id}" rows="2" placeholder="t.ex. spelar fotboll i …, gillar Minecraft, har en hund">${esc(p.interests || '')}</textarea></label>
+      <div class="row gap"><input id="el-relins" class="grow" placeholder="Relationsinsats – t.ex. pratade om matchen på rasten"><button class="btn" data-elrelins="${s.id}">+ Spara insats</button></div>
+      ${ins.length ? `<div class="small rel-ins">${ins.slice(0, 6).map(e => `<div>${esc(shortDay(e.date))}: ${esc(e.note)} <button class="xbtn" data-eldel="${e.id}" title="Ta bort">×</button></div>`).join('')}</div>` : ''}
+    </section>`;
+  }
+  // Elevens planer per beteende
+  function plansCard(s) {
+    const { esc } = B();
+    const p = profile(s.id) || {};
+    const plans = Object.entries(p.plans || {}).filter(([, v]) => v);
+    const negBeh = cfg().behaviors.filter(b => b.kind === 'neg' && !b.hidden);
+    return `<section class="card"><h3 class="h3">📋 Planer för ${esc(s.name)}</h3>
+      <p class="small muted">Vad du gör när ${esc(s.name)} visar ett visst beteende. Planen visas direkt när du antecknar just det beteendet för ${esc(s.name)}.</p>
+      ${plans.map(([bid, txt]) => `<div class="plan-item"><b class="small">${esc((behaviorOf(bid) || {}).label || '?')}</b><textarea data-elplan="${s.id}" data-beh="${bid}" rows="2">${esc(txt)}</textarea></div>`).join('')}
+      <div class="row gap"><select id="el-planbeh">${negBeh.filter(b => !(p.plans || {})[b.id]).map(b => `<option value="${b.id}">${esc(b.label)}</option>`).join('')}</select><button class="btn small-btn" data-elplanadd="${s.id}">+ Ny plan</button></div>
+    </section>`;
+  }
+  function renderRelations(body) {
+    const { esc, klass } = B();
+    const k = klass(st.classId);
+    if (!k) { body.innerHTML = '<section class="card"><p>Ingen klass.</p></section>'; return; }
+    const since30 = addDays(today(), -29);
+    const rows = k.students.map(s => {
+      const p = profile(s.id) || {};
+      const lastRel = entries.filter(e => e.studentId === s.id && e.kind === 'rel').map(e => e.date).sort().pop();
+      const neg = entries.filter(e => e.studentId === s.id && e.kind === 'neg' && e.date >= since30).length;
+      const pos = entries.filter(e => e.studentId === s.id && e.kind === 'pos' && e.date >= since30).length;
+      return { s, p, lastRel, neg, pos, needs: relNeeds(s.id) };
+    }).sort((a, b) => (b.needs.length - a.needs.length) || ((a.p.level || 9) - (b.p.level || 9)) || a.s.name.localeCompare(b.s.name, 'sv'));
+    body.innerHTML = `<section class="card"><div class="row wrap gap">${classSelect()}</div>
+      <p class="small muted">Bedöm relationen med varje elev (klicka). Appen föreslår att du bygger relation med elever där relationen är svag eller osäker, eller där det hänt flera negativa saker utan att du gjort någon relationsinsats på ett tag.</p></section>
+    <section class="card"><div class="table-wrap"><table class="list-table rel-table"><thead><tr><th>Elev</th><th>Relation</th><th class="c">− 30 d</th><th class="c">+ 30 d</th><th>Senaste insats</th><th>Förslag</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><button class="linkbtn" data-elgo="${r.s.id}">${esc(r.s.name)}</button>${r.p.interests ? `<div class="small muted">${esc(r.p.interests.slice(0, 60))}${r.p.interests.length > 60 ? '…' : ''}</div>` : ''}</td>
+        <td><div class="seg sm relseg">${REL_LEVELS.map(([v2, l]) => `<button class="${r.p.level === v2 ? 'on lv' + v2 : ''}" data-elrel="${r.s.id}" data-lv="${v2}" title="${l}">${l}</button>`).join('')}</div></td>
+        <td class="c neg">${r.neg || ''}</td><td class="c pos">${r.pos || ''}</td>
+        <td class="small">${r.lastRel ? esc(shortDay(r.lastRel)) : '<span class="muted">–</span>'}</td>
+        <td class="small">${r.needs.length ? `<span class="tag warn-tag" title="${esc(r.needs.join('; '))}">🤝 Bygg relation</span>` : ''}</td></tr>`).join('')}
+    </tbody></table></div></section>`;
+  }
+
+  // ---------- Händelser: utgå från vad som hänt, inte från eleven ----------
+  const TIME_BUCKETS = [['00:00', '10:00', 'Före 10'], ['10:00', '12:00', '10–12'], ['12:00', '14:00', '12–14'], ['14:00', '24:00', 'Efter 14']];
+  function renderEvents(body) {
+    const { S, esc } = B();
+    const idx = studentIndex();
+    const from = periodStart();
+    const inClass = e => !st.evClass || st.evClass === 'all' || e.classId === st.evClass;
+    const list = filtered(entries).filter(e => e.date >= from && inClass(e));
+    const len = st.period === 'all' ? 0 : Math.round((new Date(today() + 'T12:00') - new Date(from + 'T12:00')) / 864e5) + 1;
+    const prevFrom = len ? addDays(from, -len) : null;
+    const prev = len ? filtered(entries).filter(e => e.date >= prevFrom && e.date < from && inClass(e)) : [];
+    const keyOf = e => e.behaviorId || 'lbl:' + labelOf(e);
+    const groups = new Map();
+    list.forEach(e => { const k2 = keyOf(e); if (!groups.has(k2)) groups.set(k2, { key: k2, label: labelOf(e), kind: e.kind, behaviorId: e.behaviorId, items: [] }); groups.get(k2).items.push(e); });
+    const prevCount = k2 => prev.filter(e => keyOf(e) === k2).length;
+    const G = [...groups.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'neg' ? -1 : 1) || b.items.length - a.items.length);
+    if (st.evBeh && !groups.has(st.evBeh)) st.evBeh = null;
+    const sel = st.evBeh ? groups.get(st.evBeh) : null;
+    const bars = (pairs, cls) => { const max = Math.max(1, ...pairs.map(x => x[1])); return pairs.map(([l, n]) => `<div class="bar-row"><span>${esc(l)}</span><span class="bar ${cls || ''}" style="--w:${Math.round(100 * n / max)}%"></span><b>${n}</b></div>`).join(''); };
+    const countBy = (items, fn) => { const m = new Map(); items.forEach(e => [].concat(fn(e)).forEach(k2 => { if (k2) m.set(k2, (m.get(k2) || 0) + 1); })); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    let detail = '';
+    if (sel) {
+      const it = sel.items;
+      const wd = [0, 1, 2, 3, 4].map(i => [WD[i], it.filter(e => wdIdx(e.date) === i).length]);
+      const tb = TIME_BUCKETS.map(([a, b, l]) => [l, it.filter(e => hm(e.ts) >= a && hm(e.ts) < b).length]);
+      const ctx = countBy(it, e => (e.context || []).map(ctxLabel));
+      const noCtx = it.filter(e => !(e.context || []).length).length;
+      const resp = RESPONSES.filter(r => r[0]).map(([v2, l]) => [l, it.filter(e => e.response === v2).length]);
+      const subj = countBy(it, e => e.subject || '–');
+      const cls = countBy(it, e => (B().klass(e.classId) || {}).name || '?');
+      const stud = countBy(it, e => (idx.get(e.studentId) ? idx.get(e.studentId).s.name : '?'));
+      const acts = countBy(it, e => e.action || '');
+      const bank = sel.behaviorId ? ACTION_TYPES.map(([type, title, help]) => {
+        const own = cfg().actions.filter(a => a.type === type && a.behaviorId === sel.behaviorId);
+        const gen = cfg().actions.filter(a => a.type === type && !a.behaviorId);
+        return `<div class="bank-col"><b>${title}</b><div class="small muted">${help}</div>
+          ${own.map(a => `<div class="bank-item">${esc(a.text)} <button class="xbtn" data-elactdel="${a.id}" title="Ta bort">×</button></div>`).join('')}
+          ${gen.length ? `<details class="small"><summary class="muted">Allmänna (${gen.length})</summary>${gen.map(a => `<div class="bank-item gen">${esc(a.text)}</div>`).join('')}</details>` : ''}
+          <div class="row gap"><input class="grow" data-elactnew="${type}" placeholder="Ny åtgärd …"><button class="btn small-btn" data-elactadd="${type}" data-beh="${sel.behaviorId}">+</button></div></div>`;
+      }).join('') : '';
+      detail = `<section class="card ev-detail"><div class="row between wrap"><h2 class="h"><span class="ee-kind ${sel.kind}">${sel.kind === 'pos' ? '＋' : '－'}</span> ${esc(sel.label)}</h2><button class="btn ghost" data-elevbeh="">Stäng</button></div>
+        <div class="el-stats"><div class="el-stat ${sel.kind}"><b>${it.length}</b><span>gånger under perioden</span></div>
+          ${len ? `<div class="el-stat"><b>${prevCount(sel.key)}</b><span>perioden innan</span></div>` : ''}
+          <div class="el-stat"><b>${stud.length}</b><span>${stud.length === 1 ? 'elev' : 'olika elever'}</span></div></div>
+        <div class="el-cols">
+          <div><h3 class="h3">Vad hände precis innan?</h3>${ctx.length ? bars(ctx) : '<p class="muted small">Ingen situation antecknad ännu.</p>'}${noCtx && ctx.length ? `<p class="small muted">${noCtx} utan situation.</p>` : ''}
+            <h3 class="h3">Veckodag</h3>${bars(wd)}
+            <h3 class="h3">Tid på dagen</h3>${bars(tb)}</div>
+          <div>${sel.kind === 'neg' ? `<h3 class="h3">Vid tillsägelse</h3>${bars(resp)}` : ''}
+            <h3 class="h3">Ämne</h3>${bars(subj)}
+            ${cls.length > 1 ? `<h3 class="h3">Klass</h3>${bars(cls)}` : ''}
+            ${acts.length ? `<h3 class="h3">Åtgärder du använt</h3>${bars(acts.slice(0, 6))}` : ''}</div>
+        </div>
+        <details class="add-box"><summary>Vilka elever (${stud.length})</summary><div class="chips">${stud.map(([n2, c]) => `<span class="chip sm">${esc(n2)} <b>${c}</b></span>`).join('')}</div></details>
+        <details class="add-box"><summary>Alla tillfällen (${it.length})</summary><div class="elog-list">${it.slice().sort((a, b) => b.ts.localeCompare(a.ts)).map(e => entryHTML(e, { idx, showClass: true })).join('')}</div></details>
+        ${sel.behaviorId ? `<h3 class="h3">Åtgärdsbank för "${esc(sel.label)}"</h3><div class="bank">${bank}</div>` : ''}
+      </section>`;
+    }
+    body.innerHTML = `<section class="card">
+      <div class="row wrap gap"><label class="field">Klass <select data-elevclass><option value="all">Alla klasser</option>${S.classes.map(k => `<option value="${k.id}" ${st.evClass === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label></div>
+      ${filterBar(true)}
+      <p class="small muted">Utgå från vad som har hänt. Klicka på en händelse för att se när och i vilka situationer den brukar uppstå – och åtgärder för att hantera och förebygga den.</p>
+      ${G.length ? `<div class="ev-list">${G.map(g => { const pc = prevCount(g.key); const diff = g.items.length - pc; const nStud = new Set(g.items.map(e => e.studentId)).size; const topCtx = countBy(g.items, e => (e.context || []).map(ctxLabel))[0];
+        return `<button class="ev-row ${g.kind} ${st.evBeh === g.key ? 'sel' : ''}" data-elevbeh="${esc(g.key)}"><span class="ee-kind">${g.kind === 'pos' ? '＋' : '－'}</span><b>${esc(g.label)}</b><span class="ev-n">${g.items.length}</span>
+          ${len ? `<span class="small ${diff > 0 ? (g.kind === 'neg' ? 'bad-text' : 'good-text') : diff < 0 ? (g.kind === 'neg' ? 'good-text' : 'bad-text') : 'muted'}">${diff > 0 ? '▲ ' + diff : diff < 0 ? '▼ ' + (-diff) : '='} mot perioden innan</span>` : ''}
+          <span class="small muted">${nStud} ${nStud === 1 ? 'elev' : 'elever'}${topCtx ? ' · oftast vid ' + esc(topCtx[0].toLowerCase()) : ''}</span></button>`; }).join('')}</div>` : '<p class="muted">Inga händelser under perioden.</p>'}
+    </section>${detail}`;
+  }
+
   // ---------- Händelser ----------
   function onClick(e) {
     const t = e.target;
@@ -479,10 +699,34 @@
     if (dl) { if (confirm('Ta bort anteckningen?')) { remove(dl.dataset.eldel); B().render(); toast('Anteckningen är borttagen.'); } return true; }
     const fd = t.closest('[data-elfdone]');
     if (fd) { const x = entries.find(y => y.id === fd.dataset.elfdone); x.followDone = !x.followDone; put(x); B().render(); return true; }
+    const evb = t.closest('[data-elevbeh]'); if (evb) { st.evBeh = evb.dataset.elevbeh || null; B().render(); if (st.evBeh) setTimeout(() => { const d2 = $('.ev-detail'); if (d2) d2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); return true; }
+    const rl = t.closest('[data-elrel]');
+    if (rl) {
+      const sid = rl.dataset.elrel, lv = +rl.dataset.lv;
+      saveProfile(sid, { level: lv, levelDate: today() });
+      put({ id: B().uid(), kind: 'relrate', studentId: sid, level: lv, date: today(), ts: new Date().toISOString().slice(0, 16), created: new Date().toISOString() });
+      B().render(); return true;
+    }
+    const ri = t.closest('[data-elrelins]');
+    if (ri) {
+      const v = ($('#el-relins').value || '').trim();
+      if (!v) { toast('Skriv vad du gjorde.'); return true; }
+      const info = studentIndex().get(ri.dataset.elrelins);
+      const now = new Date();
+      put({ id: B().uid(), kind: 'rel', studentId: ri.dataset.elrelins, classId: info ? info.k.id : '', note: v, date: isoOf(now), ts: isoOf(now) + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), created: now.toISOString() });
+      toast('Relationsinsatsen är sparad.'); B().render(); return true;
+    }
+    const pa = t.closest('[data-elplanadd]');
+    if (pa) { const bid = ($('#el-planbeh') || {}).value; if (!bid) return true; const p0 = profile(pa.dataset.elplanadd) || {}; saveProfile(pa.dataset.elplanadd, { plans: Object.assign({}, p0.plans, { [bid]: '1. ' }) }); B().render(); return true; }
+    const aa = t.closest('[data-elactadd]');
+    if (aa) { const inp = aa.parentElement.querySelector('[data-elactnew]'); const v = (inp.value || '').trim(); if (!v) return true; cfg().actions.push({ id: B().uid(), behaviorId: aa.dataset.beh, type: aa.dataset.elactadd, text: v }); B().save(); B().render(); return true; }
+    const ad = t.closest('[data-elactdel]'); if (ad) { const L = cfg(); L.actions = L.actions.filter(a => a.id !== ad.dataset.elactdel); B().save(); B().render(); return true; }
     const go = t.closest('[data-elgo]'); if (go) { st.studentId = go.dataset.elgo; st.view = 'elev'; B().render(); return true; }
     const wk = t.closest('[data-elweek]'); if (wk) { const n = +wk.dataset.elweek; st.weekOff = n === 0 ? 0 : st.weekOff + n; st.day = null; B().render(); return true; }
     const dy = t.closest('[data-elday]'); if (dy) { st.day = st.day === dy.dataset.elday ? null : dy.dataset.elday; B().render(); return true; }
     const ba = t.closest('[data-elbehadd]'); if (ba) { cfg().behaviors.push({ id: B().uid(), kind: ba.dataset.elbehadd, label: 'Nytt beteende', subject: '' }); B().save(); B().render(); return true; }
+    if (t.closest('[data-elctxadd]')) { cfg().contexts.push({ id: B().uid(), label: 'Ny situation' }); B().save(); B().render(); return true; }
+    const ch = t.closest('[data-elctxhide]'); if (ch) { const c = cfg().contexts.find(x => x.id === ch.dataset.elctxhide); c.hidden = !c.hidden; B().save(); B().render(); return true; }
     const bh = t.closest('[data-elbehhide]'); if (bh) { const b = behaviorOf(bh.dataset.elbehhide); b.hidden = !b.hidden; B().save(); B().render(); return true; }
     if (t.closest('[data-elsubjadd]')) { const v = ($('#el-newsubj').value || '').trim(); const L = cfg(); if (v && !L.subjects.includes(v)) { L.subjects.push(v); B().save(); B().render(); } return true; }
     const sd = t.closest('[data-elsubjdel]');
@@ -502,8 +746,12 @@
     if (t.matches('[data-elsubj]')) { st.subj = t.value; B().render(); return true; }
     if (t.matches('[data-elonlyfollow]')) { st.onlyFollow = t.checked; B().render(); return true; }
     if (t.matches('[data-elbehlabel]')) { const b = behaviorOf(t.dataset.elbehlabel); if (t.value.trim()) b.label = t.value.trim(); B().save(); return true; }
+    if (t.matches('[data-elctxlabel]')) { const c = cfg().contexts.find(x => x.id === t.dataset.elctxlabel); if (t.value.trim()) c.label = t.value.trim(); B().save(); return true; }
     if (t.matches('[data-elbehsubj]')) { behaviorOf(t.dataset.elbehsubj).subject = t.value; B().save(); return true; }
     if (t.matches('[data-elclasssubj]')) { L.classSubject[t.dataset.elclasssubj] = t.value; B().save(); return true; }
+    if (t.matches('[data-elevclass]')) { st.evClass = t.value; B().render(); return true; }
+    if (t.matches('[data-elinterests]')) { saveProfile(t.dataset.elinterests, { interests: t.value.trim() }); B().toast('Sparat.'); return true; }
+    if (t.matches('[data-elplan]')) { const p0 = profile(t.dataset.elplan) || {}; const plans = Object.assign({}, p0.plans); if (t.value.trim()) plans[t.dataset.beh] = t.value.trim(); else delete plans[t.dataset.beh]; saveProfile(t.dataset.elplan, { plans }); B().toast('Planen är sparad.'); return true; }
     if (t.matches('[data-elimport]')) { importBackup(t.files[0]); t.value = ''; return true; }
     return false;
   }
@@ -544,7 +792,7 @@
   // Siffror till hemskärmen
   function summary() {
     const t = today();
-    return { loaded, today: entries.filter(e => e.date === t).length, follow: entries.filter(e => e.followUp && !e.followDone).length, total: entries.length };
+    return { loaded, rel: relSuggestCount(), today: entries.filter(e => isEvent(e) && e.date === t).length, follow: entries.filter(e => e.followUp && !e.followDone).length, total: entries.length };
   }
   function openLesson(classId) { if (classId) st.classId = classId; st.view = 'lektion'; }
 

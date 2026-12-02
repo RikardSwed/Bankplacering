@@ -814,3 +814,29 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .respseg { margin-top: 4px; flex-wrap: wrap; }
 .elog-form textarea { width: 100%; font: inherit; }
 @media (max-width: 760px) { .el-cols, .beh-cols { grid-template-columns: 1fr; } .week-grid { grid-template-columns: 1fr; } .elog-entry { grid-template-columns: 1fr; } }
+/* v2.1 – händelser, åtgärdsbank, relation */
+.ht-stats i.rel { background: #e6eefb; color: #2d5a9a; }
+.relmark { position: absolute; bottom: 0; left: 3px; font-size: 11px; }
+.ev-list { display: grid; gap: 6px; margin-top: 8px; }
+.ev-row { display: grid; grid-template-columns: 22px minmax(180px, 1.4fr) 40px minmax(150px, 1fr) minmax(150px, 1.2fr); gap: 10px; align-items: center; text-align: left; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid #c9584a; border-radius: 8px; background: #fff; cursor: pointer; }
+.ev-row.pos { border-left-color: var(--ok); }
+.ev-row:hover, .ev-row.sel { background: var(--accent-soft); }
+.ev-n { font-size: 18px; font-weight: 700; text-align: right; }
+.ee-kind.neg { color: #b0392b; } .ee-kind.pos { color: var(--ok); }
+.bank { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.bank-col { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.bank-item { font-size: 13px; padding: 5px 8px; background: #f7f4ec; border-radius: 6px; display: flex; justify-content: space-between; gap: 6px; }
+.bank-item.gen { background: #fbfaf6; color: #555; margin-top: 3px; }
+.rel-card .relseg button { white-space: nowrap; }
+.relseg .on.lv1 { background: #b0392b; border-color: #b0392b; color: #fff; }
+.relseg .on.lv2 { background: #d39b2a; border-color: #d39b2a; color: #fff; }
+.relseg .on.lv3 { background: #5aa970; border-color: #5aa970; color: #fff; }
+.relseg .on.lv4 { background: var(--ok); border-color: var(--ok); color: #fff; }
+.rel-sug { background: #eef4fc; border: 1px solid #c9daf3; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 14px; }
+.rel-ins { display: grid; gap: 2px; margin-top: 6px; }
+.rel-card textarea, .plan-item textarea { width: 100%; font: inherit; }
+.plan-item { margin: 6px 0; }
+.plan-box { background: #eef4fc; border-radius: 8px; padding: 6px 10px; }
+.chip.sugchip { font-size: 12px; background: #f7f4ec; }
+.rel-table .relseg button { padding: 3px 7px; font-size: 12px; }
+@media (max-width: 760px) { .bank { grid-template-columns: 1fr; } .ev-row { grid-template-columns: 22px 1fr 40px; } }

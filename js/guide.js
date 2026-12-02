@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1314],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2448,582]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2448,582],"logg-handelser":[2448,820],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -503,7 +503,7 @@ Noah, k, med!: en kille</pre>
     },
     {
       id: 'g-logg', icon: '📝', title: 'Elevlogg', lead: 'Skriv upp vad som händer under lektionen och se mönster per elev, klass och vecka.',
-      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-elev', 'Per elev'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-data', 'Var sparas loggen?']],
+      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-elev', 'Per elev'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-data', 'Var sparas loggen?']],
       body: () => `
         <p>Elevloggen är för dina egna anteckningar om vad som händer på lektionerna – <b>både positivt och negativt</b>. Den använder samma elever och samma bänkplaceringar som resten av appen, så du behöver inte lägga in något två gånger.</p>
         <h3 id="g-logg-lektion">Under lektionen</h3>
@@ -514,11 +514,33 @@ Noah, k, med!: en kille</pre>
         <ul>
           <li><b>Negativt / Positivt</b> och sedan <b>vad som hände</b> – tryck på en knapp. Finns det inte? Tryck <b>+ Nytt</b>, skriv det och välj om det gäller alla ämnen eller bara ett. Då finns det som knapp nästa gång.</li>
           <li><b>Med vem?</b> – t.ex. vem eleven pratade med. Bänkgrannarna står först. Den andra eleven får händelsen i sin tidslinje märkt <i>inblandad</i>.</li>
+          <li><b>Vad hände precis innan?</b> – t.ex. genomgång, otydlig instruktion, svår uppgift, väntade på hjälp. Valfritt, men det är det som visar <i>varför</i> saker händer och vad som kan förebyggas.</li>
           <li><b>Tillsägelse</b> – rättade sig direkt, efter flera tillsägelser, eller inte alls.</li>
+          <li><b>Förslag i stunden</b> – när du valt ett negativt beteende visas åtgärder ur åtgärdsbanken. Klicka på ett förslag så fylls det i som åtgärd. Har eleven en egen plan för beteendet visas den också.</li>
           <li><b>Åtgärd</b> och <b>anteckning</b> om du vill. Åtgärder du skrivit förut föreslås.</li>
           <li><b>⚑ Följ upp</b> – för sådant du behöver ta vidare. Det syns överst i elevloggen och på hemskärmen tills du markerat det som uppföljt.</li>
         </ul>
         <p>Datum, klockslag, klass, ämne och <b>vem eleven satt bredvid</b> sparas automatiskt. Ändra eller ta bort en händelse med ✎ och ×.</p>
+        <h3 id="g-logg-handelser">Utgå från händelsen</h3>
+        <p>Ibland är frågan inte <i>vem</i> utan <i>vad</i> – vad händer ofta, och varför? Under <b>⚡ Händelser</b> ser du alla beteenden under perioden, hur ofta de hänt jämfört med perioden innan, och i vilken situation de oftast uppstår. Välj en klass eller alla.</p>
+        ${fig('logg-handelser', 'Händelser den här månaden, med jämförelse mot månaden innan.')}
+        <p>Klicka på en händelse för att se <b>vad som hände precis innan</b>, veckodag, tid på dagen, ämne, hur eleverna reagerade på tillsägelse och vilka åtgärder du använt. Vilka elever det gällde finns under <i>Vilka elever</i> – det syns inte förrän du öppnar det.</p>
+        ${fig('logg-handelse-detalj', 'En händelse i detalj – med åtgärdsbanken längst ner.')}
+        <h3 id="g-logg-bank">Åtgärdsbanken</h3>
+        <p>För varje beteende finns åtgärder i tre sorter:</p>
+        <ul>
+          <li><b>⚡ I stunden</b> – hur du hanterar det när det händer.</li>
+          <li><b>🧭 Förebygga</b> – vad du kan göra <i>innan</i>, t.ex. tydligare instruktion, kortare genomgång eller annan placering.</li>
+          <li><b>🤝 Relation</b> – att bygga relation med eleven, även utanför undervisningen.</li>
+        </ul>
+        <p>Appen har ett startpaket. Lägg till egna under händelsen (för just det beteendet) eller under ⚙️ Inställningar › <i>Allmänna åtgärder</i> (för alla beteenden). Ta bort med ×.</p>
+        <h3 id="g-logg-relation">Relation</h3>
+        <p>Under <b>🤝 Relation</b> bedömer du relationen med varje elev i klassen: <i>svag, osäker, bra</i> eller <i>mycket bra</i>. Appen föreslår <b>🤝 Bygg relation</b> för elever där relationen är svag eller osäker, eller där det hänt flera negativa saker utan att du gjort någon relationsinsats på tre veckor. Förslagen syns också på hemskärmen och som en liten 🤝 på bänkkartan.</p>
+        ${fig('logg-relationer', 'Relationer i en klass – de som föreslås står först.')}
+        <p>På elevens sida skriver du <b>intressen och sånt att prata om</b> och sparar <b>relationsinsatser</b> (t.ex. "pratade om matchen på rasten"). Varje gång du ändrar bedömningen sparas den med datum, så du ser hur relationen utvecklas.</p>
+        ${fig('logg-relation', 'Relationen med en elev: bedömning, förslag, intressen och insatser.')}
+        <h3 id="g-logg-planer">Planer per elev</h3>
+        <p>På elevens sida kan du lägga upp en <b>plan</b> för ett visst beteende: "När Saga pratar under genomgång gör jag: 1. Blick och namn, 2. Flytta fram". Planen visas direkt i rutan när du antecknar just det beteendet för just den eleven.</p>
         <h3 id="g-logg-elev">Per elev</h3>
         <p>Under <b>👤 Elev</b> väljer du klass och elev. Du ser antal positiva och negativa, vad som hänt oftast, hur eleven brukar reagera på tillsägelse, vilka elever som oftast är inblandade, vilka veckodagar det händer – och hela tidslinjen. Välj period (vecka, månad, termin …) och filtrera på negativt/positivt, ämne eller <i>bara att följa upp</i>.</p>
         <h3 id="g-logg-klass">Per klass</h3>
