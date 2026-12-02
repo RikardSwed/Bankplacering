@@ -6,8 +6,16 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '1.14.0';
+  const APP_VERSION = '2.0.0';
   const CHANGELOG = [
+    { v: '2.0.0', date: '2026-12-02', items: [
+      'Ny <b>hemskärm</b> med ingångar till alla delar av appen. Allt som fanns tidigare finns kvar som förut.',
+      'Ny del: <b>Elevlogg</b>. Skriv upp vad som händer under lektionen – positivt och negativt – genom att klicka på eleven på bänkkartan. Tid, lektion och vem eleven satt bredvid sparas automatiskt.',
+      'Välj beteende bland knappar (egna kan läggas till direkt), vem eleven var med, hur eleven reagerade på tillsägelse, åtgärd, anteckning och om det ska följas upp.',
+      'Se loggen <b>per elev</b> (tidslinje, vanligaste beteenden, reaktion vid tillsägelse, oftast tillsammans med), <b>per klass</b> (vad som utmärker sig, elever × beteenden, vecka för vecka) och <b>per tid</b> (veckovy och dagvy).',
+      'Beteenden kan gälla alla ämnen eller ett visst ämne, t.ex. idrott.',
+      'Elevloggen sparas lokalt i webbläsaren och har en egen säkerhetskopia.'
+    ] },
     { v: '1.14.0', date: '2026-11-29', items: [
       '<b>Sal och lediga grupprum per lektionsdag</b> när du planerar per vecka: t.ex. tisdag i en sal där bara ett grupprum är ledigt, torsdag i en annan sal. Inställningarna sparas för klassen.',
       'Rättvisan räknas över alla salar, så turerna blir jämna även när klassen har olika salar.',
@@ -174,7 +182,7 @@
     catch (e) { toast('Kunde inte spara i webbläsaren.'); }
   }
 
-  const ui = { tab: 'lottning', roomId: null, classId: null, tool: 'h', flipped: false, sel: null, moving: null, absOpen: false, resFilter: '' };
+  const ui = { tab: 'hem', roomId: null, classId: null, tool: 'h', flipped: false, sel: null, moving: null, absOpen: false, resFilter: '' };
   try { Object.assign(ui, JSON.parse(localStorage.getItem(KEY + '-ui') || '{}')); } catch (e) { /* ignore */ }
   function saveUi() {
     try {
@@ -281,13 +289,37 @@
     return `<div class="room-scroll"><div class="room-inner">${flip ? '' : board}${h}${flip ? board : ''}</div></div>`;
   }
 
+  // ---------- Hemskärm ----------
+  function renderHome(v) {
+    const sum = window.Elevlogg ? window.Elevlogg.summary() : null;
+    const nStud = S.classes.reduce((a, k) => a + k.students.length, 0);
+    const tile = (tab, icon, title, text, extra = '') => `<button class="home-tile" data-go="${tab}"><span class="ht-icon">${icon}</span><b>${title}</b><span class="small muted">${text}</span>${extra}</button>`;
+    v.innerHTML = `<div class="wrap home">
+      <section class="card home-hero"><h2 class="h">Välkommen</h2>
+        <p class="muted">${S.classes.length} ${S.classes.length === 1 ? 'klass' : 'klasser'} · ${nStud} elever · ${S.rooms.length} ${S.rooms.length === 1 ? 'klassrum' : 'klassrum'}. Allt sparas bara här i webbläsaren.</p>
+        ${S.classes.length ? '' : '<p>Ny här? Börja med att lägga in ett klassrum och en klass – eller <button class="btn" data-action="sample">prova med exempeldata</button></p>'}</section>
+      <div class="home-grid">
+        ${tile('elevlogg', '📝', 'Elevlogg', 'Skriv upp vad som händer under lektionen – positivt och negativt – och se mönster per elev, klass och vecka.',
+          sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}</span>` : '')}
+        ${tile('lottning', '🎲', 'Bänkplacering', 'Lotta placeringar med önskemål, kön och platser i rummet.')}
+        ${tile('grupprum', '🚪', 'Grupprum', 'Grupper, rumslottning och grupprumsplan för kommande veckor.')}
+        ${tile('klasser', '👥', 'Klasser', 'Elever, önskemål och import från formulär.')}
+        ${tile('klassrum', '🏫', 'Klassrum', 'Rita klassrummen och lägg till grupprum.')}
+        ${tile('sparade', '💾', 'Sparade', 'Sparade placeringar.')}
+        ${tile('data', '🗂', 'Data', 'Säkerhetskopia, export och import.')}
+        ${tile('guider', '📖', 'Guider', 'Steg-för-steg-hjälp för allt i appen.')}
+      </div>
+    </div>`;
+  }
+
   // ---------- Rendering ----------
   function render() {
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const v = $('#view');
     const grupprum = el => (window.Grupprum ? window.Grupprum.render(el) : renderLottning(el));
     const guider = el => (window.Guide ? window.Guide.render(el) : renderLottning(el));
-    ({ lottning: renderLottning, grupprum, guider, klasser: renderKlasser, klassrum: renderKlassrum, sparade: renderSparade, data: renderData }[ui.tab] || renderLottning)(v);
+    const elevlogg = el => (window.Elevlogg ? window.Elevlogg.render(el) : renderHome(el));
+    ({ hem: renderHome, elevlogg, lottning: renderLottning, grupprum, guider, klasser: renderKlasser, klassrum: renderKlassrum, sparade: renderSparade, data: renderData }[ui.tab] || renderLottning)(v);
     v.querySelectorAll('details[data-keep]').forEach(d => d.addEventListener('toggle', () => {
       if (d.dataset.keep === 'add') ui.addOpen = d.open;
       if (d.dataset.keep === 'syntax') ui.syntaxOpen = d.open;
@@ -1354,7 +1386,8 @@ Saga, t, med: Alva; en tjej</pre>
   function onClick(e) {
     const t = e.target;
     const go = t.closest('[data-go]');
-    if (go) { ui.tab = go.dataset.go; render(); return; }
+    if (go) { ui.tab = go.dataset.go; render(); window.scrollTo(0, 0); return; }
+    if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onClick(e)) return;
     if (ui.tab === 'grupprum' && window.Grupprum && window.Grupprum.onClick(e)) return;
     if (ui.tab === 'guider' && window.Guide && window.Guide.onClick(e)) return;
     const act = t.closest('[data-action]');
@@ -1460,6 +1493,7 @@ Saga, t, med: Alva; en tjej</pre>
 
   function onChange(e) {
     const t = e.target;
+    if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onChange(e)) return;
     if (ui.tab === 'grupprum' && window.Grupprum && window.Grupprum.onChange(e)) return;
     if (t.matches('[data-field]')) {
       const c = ensureCurrent(), f = t.dataset.field;

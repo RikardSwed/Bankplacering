@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1314],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2448,582]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -502,9 +502,41 @@ Noah, k, med!: en kille</pre>
           <p>Efter några veckor ska kolumnen <i>Grupprum totalt</i> i schemat vara ungefär lika för alla som vill.</p>`, 'ex')}`
     },
     {
+      id: 'g-logg', icon: '📝', title: 'Elevlogg', lead: 'Skriv upp vad som händer under lektionen och se mönster per elev, klass och vecka.',
+      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-elev', 'Per elev'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-data', 'Var sparas loggen?']],
+      body: () => `
+        <p>Elevloggen är för dina egna anteckningar om vad som händer på lektionerna – <b>både positivt och negativt</b>. Den använder samma elever och samma bänkplaceringar som resten av appen, så du behöver inte lägga in något två gånger.</p>
+        <h3 id="g-logg-lektion">Under lektionen</h3>
+        <p>Öppna <b>Elevlogg</b> (från hemskärmen eller i menyn). Under <b>✏️ Lektion</b> väljer du klass och ämne. Klassens bänkplacering visas – den aktuella lottningen eller den senast sparade placeringen (du kan byta under <i>Placering</i>). Klicka på eleven där hen sitter.</p>
+        ${fig('logg-lektion', 'Lektionsläget. Små märken visar vad som antecknats idag (+1 / −1).')}
+        <h3 id="g-logg-handelse">En händelse</h3>
+        ${fig('logg-handelse', 'Skriv upp en händelse: negativt eller positivt, vad, med vem och hur eleven reagerade.')}
+        <ul>
+          <li><b>Negativt / Positivt</b> och sedan <b>vad som hände</b> – tryck på en knapp. Finns det inte? Tryck <b>+ Nytt</b>, skriv det och välj om det gäller alla ämnen eller bara ett. Då finns det som knapp nästa gång.</li>
+          <li><b>Med vem?</b> – t.ex. vem eleven pratade med. Bänkgrannarna står först. Den andra eleven får händelsen i sin tidslinje märkt <i>inblandad</i>.</li>
+          <li><b>Tillsägelse</b> – rättade sig direkt, efter flera tillsägelser, eller inte alls.</li>
+          <li><b>Åtgärd</b> och <b>anteckning</b> om du vill. Åtgärder du skrivit förut föreslås.</li>
+          <li><b>⚑ Följ upp</b> – för sådant du behöver ta vidare. Det syns överst i elevloggen och på hemskärmen tills du markerat det som uppföljt.</li>
+        </ul>
+        <p>Datum, klockslag, klass, ämne och <b>vem eleven satt bredvid</b> sparas automatiskt. Ändra eller ta bort en händelse med ✎ och ×.</p>
+        <h3 id="g-logg-elev">Per elev</h3>
+        <p>Under <b>👤 Elev</b> väljer du klass och elev. Du ser antal positiva och negativa, vad som hänt oftast, hur eleven brukar reagera på tillsägelse, vilka elever som oftast är inblandade, vilka veckodagar det händer – och hela tidslinjen. Välj period (vecka, månad, termin …) och filtrera på negativt/positivt, ämne eller <i>bara att följa upp</i>.</p>
+        <h3 id="g-logg-klass">Per klass</h3>
+        <p>Under <b>👥 Klass</b> ser du vad som utmärker sig i en klass: det vanligaste, en tabell med elever och beteenden (där syns direkt var det samlas), vilka som inte har några anteckningar, och utvecklingen vecka för vecka. Klicka på ett namn för att gå till eleven.</p>
+        ${fig('logg-klass', 'Klassvyn.')}
+        <h3 id="g-logg-tid">Per vecka och dag</h3>
+        <p>Under <b>📅 Tid</b> ser du en vecka i taget med lektionerna varje dag. Bläddra med pilarna och klicka på en dag för att se allt som hände då – med klass, ämne och vem som satt bredvid vem.</p>
+        ${fig('logg-vecka', 'Veckovyn med en dag öppen.')}
+        <h3 id="g-logg-inst">Beteenden och ämnen</h3>
+        <p>Under <b>⚙️ Inställningar</b> ändrar du namn på beteenden, väljer om de gäller alla ämnen eller ett (t.ex. <i>Sparkar på bollen</i> bara på idrott), döljer sådana du inte använder och lägger till ämnen. Där väljer du också vilket ämne en klass brukar ha, så att det redan är valt i lektionsläget.</p>
+        <h3 id="g-logg-data">Var sparas loggen?</h3>
+        <p>Elevloggen sparas <b>bara i webbläsaren på din dator</b>, som resten av appen – inget skickas någonstans. Den har en <b>egen säkerhetskopia</b> under ⚙️ Inställningar, eftersom den inte ingår i den vanliga säkerhetskopian under Data. Spara kopian på ett säkert ställe: den innehåller anteckningar om eleverna.</p>
+        ${tip('Elevloggen är för dina egna minnesanteckningar. Följ skolans rutiner för sådant som ska dokumenteras eller rapporteras vidare.', 'warn')}`
+    },
+    {
       id: 'g-data', icon: '🗂️', title: 'Säkerhetskopia och flera datorer', lead: 'Var allt sparas och hur du flyttar det.',
       body: () => `
-        <p>Appen sparar allt automatiskt i <b>webbläsaren</b> på den dator du använder: klassrum, klasser, önskemål, placeringar och grupprumsschemat. Det finns kvar när du stänger sidan – men bara på den datorn och i den webbläsaren.</p>
+        <p>Appen sparar allt automatiskt i <b>webbläsaren</b> på den dator du använder: klassrum, klasser, önskemål, placeringar och grupprumsschemat. (Elevloggen har en egen säkerhetskopia – se <a href="#" data-gjump="g-logg-data">Elevlogg</a>.) Det finns kvar när du stänger sidan – men bara på den datorn och i den webbläsaren.</p>
         ${fig('data', 'Fliken Data.')}
         <ul>
           <li><b>Ladda ner säkerhetskopia</b> – sparar allt i en fil. Gör det då och då.</li>
@@ -595,6 +627,7 @@ Noah, k, med!: en kille</pre>
         ${SECTIONS.map(s => `
           <section class="card gsec" id="${s.id}">
             <div class="gsec-head"><span class="gi big">${s.icon}</span><div><h2>${s.title}</h2><p class="muted">${s.lead}</p></div></div>
+            ${s.toc ? `<div class="gsub">${s.toc.map(([id, t]) => `<button class="chip" data-gjump="${id}">${t}</button>`).join('')}</div>` : ''}
             ${s.body()}
             ${top}
           </section>`).join('')}
