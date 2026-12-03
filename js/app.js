@@ -6,8 +6,15 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
   const CHANGELOG = [
+    { v: '2.2.0', date: '2026-12-03', items: [
+      'Elevlogg: koppling till ditt <b>Obsidian-valv</b> (Chrome/Edge). Appen hittar elevfilerna (<code>typ: elev</code>), föreslår vilken elev varje fil hör till och visar valda fält – t.ex. anpassningar – på elevens sida och när du antecknar. Appen skriver aldrig i dina filer.',
+      'Appen skriver en egen <b>loggfil per elev</b> i mappen Elevloggar i valvet, med egenskaper för Bases och loggen månad för månad.',
+      'Känsliga fält (personnummer, diagnoser, kontaktuppgifter, betyg) visas inte om du inte själv kryssar i dem.',
+      'Nya situationer att välja: <b>Läxförhör</b> och <b>Prov</b>.',
+      'Planer per elev kan kopieras (📋) för att klistras in i Obsidian.'
+    ] },
     { v: '2.1.0', date: '2026-12-02', items: [
       'Elevlogg: ny flik <b>⚡ Händelser</b> – utgå från vad som hänt i stället för vem. Se hur ofta, jämfört med perioden innan, vilka situationer, veckodagar och tider – och vilka elever om du vill.',
       '<b>Vad hände precis innan?</b> – kryssa i situationen när du antecknar (genomgång, otydlig instruktion, svår uppgift …). Det visar vad som kan förebyggas.',

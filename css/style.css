@@ -840,3 +840,13 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .chip.sugchip { font-size: 12px; background: #f7f4ec; }
 .rel-table .relseg button { padding: 3px 7px; font-size: 12px; }
 @media (max-width: 760px) { .bank { grid-template-columns: 1fr; } .ev-row { grid-template-columns: 22px 1fr 40px; } }
+/* v2.2 – Obsidian */
+.obs-table select { max-width: 260px; }
+.obs-done { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid #f1ece1; }
+.obs-fields { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.obs-fields .sens { color: #9a3b2e; }
+.obs-card { border-color: #d7cdf0; background: #faf8ff; }
+.obs-props { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 0; font-size: 14px; }
+.obs-props dt { color: var(--muted); }
+.obs-props dd { margin: 0; white-space: pre-wrap; }
+.obs-mini { background: #faf8ff; border: 1px solid #d7cdf0; border-radius: 8px; padding: 6px 10px; margin: 4px 0 8px; }

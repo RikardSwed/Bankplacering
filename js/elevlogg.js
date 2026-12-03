@@ -30,12 +30,16 @@
     const tab = B() && B().ui.tab;
     if (tab === 'elevlogg' || tab === 'hem') B().render();
   }
+  // Loggfilen i Obsidian skrivs om för de elever en ändring gäller
+  const touch = e => { if (e && window.Obsidian) window.Obsidian.markDirty([e.studentId, ...(e.others || [])]); };
   function put(e) {
     const i = entries.findIndex(x => x.id === e.id);
-    if (i >= 0) entries[i] = e; else entries.push(e);
+    if (i >= 0) { touch(entries[i]); entries[i] = e; } else entries.push(e);
     if (db) db.transaction(STORE, 'readwrite').objectStore(STORE).put(e);
+    touch(e);
   }
   function remove(id) {
+    touch(entries.find(x => x.id === id));
     entries = entries.filter(x => x.id !== id);
     if (db) db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id);
   }
@@ -57,7 +61,9 @@
     if (!Array.isArray(L.behaviors)) L.behaviors = DEFAULT_BEHAVIORS.map(([kind, label, subject]) => ({ id: uid(), kind, label, subject: subject || '' }));
     if (!L.classSubject) L.classSubject = {};
     if (!L.classSource) L.classSource = {};
-    if (!Array.isArray(L.contexts)) L.contexts = DEFAULT_CONTEXTS.map(label => ({ id: uid(), label }));
+    if (!Array.isArray(L.contexts)) { L.contexts = DEFAULT_CONTEXTS.map(label => ({ id: uid(), label })); L.ctxV = 2; }
+    // Nya förval i senare versioner läggs till hos den som redan har listan
+    if ((L.ctxV || 1) < 2) { ['Läxförhör', 'Prov'].forEach(label => { if (!L.contexts.some(c => c.label === label)) L.contexts.push({ id: uid(), label }); }); L.ctxV = 2; }
     if (!Array.isArray(L.actions)) {
       L.actions = [];
       DEFAULT_ACTIONS.forEach(([beh, type, text]) => {
@@ -69,7 +75,7 @@
     return L;
   }
   // Vad hände precis innan / i vilken situation
-  const DEFAULT_CONTEXTS = ['Genomgång', 'Eget arbete', 'Grupparbete', 'Lektionsstart', 'Övergång mellan moment', 'Slutet av lektionen',
+  const DEFAULT_CONTEXTS = ['Genomgång', 'Eget arbete', 'Grupparbete', 'Läxförhör', 'Prov', 'Lektionsstart', 'Övergång mellan moment', 'Slutet av lektionen',
     'Otydlig instruktion', 'Svår uppgift', 'Väntade på hjälp', 'Klar med uppgiften', 'Efter rast'];
   // Åtgärdsbank: i stunden (hantera), förebygga (innan det händer) och relation
   const ACTION_TYPES = [['stund', '⚡ I stunden', 'Hur du hanterar det när det händer'], ['forebygg', '🧭 Förebygga', 'Vad du kan göra innan, så att det inte händer'], ['relation', '🤝 Relation', 'Bygga relation med eleven']];
@@ -191,7 +197,7 @@
     const { esc } = B();
     ensureClass();
     if (!loaded) { v.innerHTML = '<section class="card"><p class="muted">Läser in elevloggen …</p></section>'; return; }
-    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['relation', '🤝 Relation'], ['inst', '⚙️ Inställningar']];
+    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['relation', '🤝 Relation'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
     const follow = entries.filter(e => e.followUp && !e.followDone).length;
     v.innerHTML = `<div class="wrap elog">
       <section class="card elog-head">
@@ -203,7 +209,8 @@
       <div id="elog-body"></div>
     </div>`;
     const body = $('#elog-body', v);
-    ({ lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings }[st.view] || renderLesson)(body);
+    ({ lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
+    fillObsidian(v);
   }
 
   function classSelect() {
@@ -330,6 +337,7 @@
           <h3 class="h3">Negativa per veckodag</h3><div class="wd-row">${wd.map((n, i) => `<span class="wd ${n ? 'has' : ''}" title="${WD[i]}">${WD[i].slice(0, 2)}<b>${n}</b></span>`).join('')}</div></div>
       </div>
     </section>
+    <div class="obs-slot" data-obsstudent="${s.id}"></div>
     ${relationCard(s, k)}
     ${plansCard(s)}
     <section class="card"><h3 class="h3">Tidslinje (${list.length})</h3>
@@ -469,7 +477,7 @@
     if (!d.context) d.context = [];
     const m = $('#modal');
     const prevActions = [...new Set(entries.map(e => e.action).filter(Boolean))].slice(-40);
-    const draw = () => {
+    let draw = () => {
       const behs = L.behaviors.filter(b => b.kind === d.kind && !b.hidden && (!b.subject || b.subject === d.subject));
       const nm = id => (idx.get(id) ? idx.get(id).s.name : '?');
       const near = [...nb.close, ...nb.near.slice(0, 6)];
@@ -531,6 +539,17 @@
     };
     m.onclose = () => { m.onclick = null; m.oninput = null; m.onchange = null; m.classList.remove('mid'); B().render(); };
     m.classList.add('mid');
+    // Från Obsidian: anpassningar och åtgärder visas överst i rutan (läses direkt från elevens fil)
+    let obsHtml = '';
+    if (window.Obsidian && window.Obsidian.linked(sid)) window.Obsidian.fieldsFor(sid).then(r => {
+      if (!r || !r.props) return;
+      const want = r.props.filter(([k2]) => /anpassning|åtgärd|behov/i.test(k2));
+      if (!want.length) return;
+      obsHtml = `<div class="obs-mini small">📓 ${want.map(([k2, v2]) => `<b>${esc(k2)}:</b> ${esc(v2)}`).join(' · ')}</div>`;
+      if (m.open) draw();
+    });
+    const draw0 = draw;
+    draw = () => { draw0(); if (obsHtml) { const h3 = m.querySelector('.elog-form > .row'); if (h3) h3.insertAdjacentHTML('afterend', obsHtml); } };
     draw();
     if (!m.open) m.showModal();
   }
@@ -591,7 +610,7 @@
     const negBeh = cfg().behaviors.filter(b => b.kind === 'neg' && !b.hidden);
     return `<section class="card"><h3 class="h3">📋 Planer för ${esc(s.name)}</h3>
       <p class="small muted">Vad du gör när ${esc(s.name)} visar ett visst beteende. Planen visas direkt när du antecknar just det beteendet för ${esc(s.name)}.</p>
-      ${plans.map(([bid, txt]) => `<div class="plan-item"><b class="small">${esc((behaviorOf(bid) || {}).label || '?')}</b><textarea data-elplan="${s.id}" data-beh="${bid}" rows="2">${esc(txt)}</textarea></div>`).join('')}
+      ${plans.map(([bid, txt]) => `<div class="plan-item"><div class="row between"><b class="small">${esc((behaviorOf(bid) || {}).label || '?')}</b><button class="btn small-btn ghost" data-elcopyplan data-label="${esc((behaviorOf(bid) || {}).label || '')}" title="Kopiera planen – t.ex. till fältet åtgärder i Obsidian">📋 Kopiera</button></div><textarea data-elplan="${s.id}" data-beh="${bid}" rows="2">${esc(txt)}</textarea></div>`).join('')}
       <div class="row gap"><select id="el-planbeh">${negBeh.filter(b => !(p.plans || {})[b.id]).map(b => `<option value="${b.id}">${esc(b.label)}</option>`).join('')}</select><button class="btn small-btn" data-elplanadd="${s.id}">+ Ny plan</button></div>
     </section>`;
   }
@@ -691,6 +710,9 @@
   function onClick(e) {
     const t = e.target;
     const { toast } = B();
+    if (window.Obsidian && t.closest('[data-obs], [data-obsunlink], [data-obsrename], [data-obsadd]')) { window.Obsidian.onClick(e); return true; }
+    const cp = t.closest('[data-elcopyplan]');
+    if (cp) { const ta = cp.closest('.plan-item').querySelector('textarea'); const txt = `${cp.dataset.label}: ${ta.value}`; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Planen är kopierad – klistra in den i Obsidian.'), () => toast('Kunde inte kopiera.')); return true; }
     const vb = t.closest('[data-elview]'); if (vb) { st.view = vb.dataset.elview; B().render(); return true; }
     if (t.closest('[data-elfollow]')) { st.view = 'klass'; st.onlyFollow = true; st.period = 'all'; B().render(); return true; }
     const lg = t.closest('[data-ellog]'); if (lg) { openEntry(lg.dataset.ellog); return true; }
@@ -736,6 +758,7 @@
   }
   function onChange(e) {
     const t = e.target;
+    if (window.Obsidian && window.Obsidian.onChange(e)) return true;
     const L = cfg();
     if (t.matches('[data-elclass]')) { st.classId = t.value; st.subject = L.classSubject[t.value] || st.subject; st.studentId = null; B().render(); return true; }
     if (t.matches('[data-elsubject]')) { st.subject = t.value; L.classSubject[st.classId] = t.value; B().save(); B().render(); return true; }
@@ -796,6 +819,67 @@
   }
   function openLesson(classId) { if (classId) st.classId = classId; st.view = 'lektion'; }
 
-  window.Elevlogg = { render, onClick, onChange, summary, openLesson, _entries: () => entries };
+  // Kort med fält från elevens Obsidian-fil (läses när sidan visas)
+  function fillObsidian(v) {
+    const slot = v.querySelector('[data-obsstudent]');
+    if (!slot || !window.Obsidian) return;
+    const { esc } = B();
+    const sid = slot.dataset.obsstudent;
+    if (!window.Obsidian.linked(sid)) {
+      const stt = window.Obsidian.status();
+      slot.innerHTML = stt.root ? '<section class="card obs-card"><p class="small muted">📓 Eleven är inte kopplad till någon fil i Obsidian. Koppla under fliken 📓 Obsidian.</p></section>' : '';
+      return;
+    }
+    window.Obsidian.fieldsFor(sid).then(r => {
+      if (!r) { slot.innerHTML = '<section class="card obs-card"><p class="small muted">📓 Kopplad till Obsidian – tryck <b>Tillåt igen</b> under fliken 📓 Obsidian för att se fälten.</p></section>'; return; }
+      slot.innerHTML = `<section class="card obs-card"><div class="row between"><h3 class="h3">📓 Från Obsidian</h3><a class="btn small-btn" href="${esc(window.Obsidian.openLink(r.path))}">Öppna i Obsidian</a></div>
+        ${r.error ? `<p class="small bad-text">${esc(r.error)}</p>` : r.props.length ? `<dl class="obs-props">${r.props.map(([k2, v2]) => `<dt>${esc(k2)}</dt><dd>${esc(v2)}</dd>`).join('')}</dl>` : '<p class="small muted">Inga ifyllda fält att visa.</p>'}</section>`;
+    });
+  }
+
+  // Sammanställning av en elev – till loggfilen i Obsidian
+  function studentExport(sid) {
+    const idx = studentIndex();
+    const nm = id => (idx.get(id) ? idx.get(id).s.name : '?');
+    const ev = entries.filter(e => isEvent(e) && (e.studentId === sid || (e.others || []).includes(sid))).sort((a, b) => b.ts.localeCompare(a.ts));
+    const own = ev.filter(e => e.studentId === sid);
+    const since30 = addDays(today(), -29);
+    const cnt = new Map(); own.forEach(e => cnt.set(labelOf(e), (cnt.get(labelOf(e)) || 0) + 1));
+    const top = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+    const p = profile(sid) || {};
+    const rels = entries.filter(e => e.studentId === sid && e.kind === 'rel').sort((a, b) => b.ts.localeCompare(a.ts));
+    let md = '## Relation\n';
+    md += `- Bedömning: ${p.level ? REL_LEVELS[p.level - 1][1] + (p.levelDate ? ` (${p.levelDate})` : '') : 'inte bedömd'}\n`;
+    if (p.interests) md += `- Intressen: ${p.interests.replace(/\n/g, ' ')}\n`;
+    rels.slice(0, 10).forEach(e => { md += `- ${e.date}: ${e.note}\n`; });
+    const plans = Object.entries(p.plans || {}).filter(([, v]) => v);
+    if (plans.length) { md += '\n## Planer\n'; plans.forEach(([bid, txt]) => { md += `### ${(behaviorOf(bid) || {}).label || '?'}\n${txt}\n\n`; }); }
+    md += '\n## Logg\n';
+    let month = '';
+    ev.forEach(e => {
+      const mo = new Date(e.date + 'T12:00').toLocaleDateString('sv-SE', { month: 'long', year: 'numeric' });
+      if (mo !== month) { month = mo; md += `\n### ${mo[0].toUpperCase() + mo.slice(1)}\n`; }
+      const inv = e.studentId !== sid;
+      const bits = [];
+      if (inv) bits.push(`inblandad hos ${nm(e.studentId)}`);
+      if (e.subject) bits.push(e.subject);
+      if ((e.others || []).filter(x => x !== sid).length && !inv) bits.push('med ' + e.others.map(nm).join(', '));
+      if ((e.context || []).length) bits.push('situation: ' + e.context.map(ctxLabel).join(', ').toLowerCase());
+      if (e.response) bits.push(RESP_LABEL[e.response].toLowerCase());
+      if (e.action) bits.push('åtgärd: ' + e.action);
+      md += `- **${shortDay(e.date)} ${hm(e.ts)}** ${e.kind === 'pos' ? '➕' : '➖'} ${labelOf(e)}${bits.length ? ' – ' + bits.join(' · ') : ''}${e.followUp ? (e.followDone ? ' ✓ uppföljd' : ' ⚑ följ upp') : ''}\n`;
+      if (e.note && !inv) md += `  - ${e.note.replace(/\n/g, ' ')}\n`;
+    });
+    if (!ev.length) md += '\nInget antecknat ännu.\n';
+    return {
+      count: ev.length + rels.length + (p.level ? 1 : 0),
+      pos: own.filter(e => e.kind === 'pos').length, neg: own.filter(e => e.kind === 'neg').length,
+      neg30: own.filter(e => e.kind === 'neg' && e.date >= since30).length,
+      last: ev[0] ? ev[0].date : '', top: top ? top[0] : '', follow: own.filter(e => e.followUp && !e.followDone).length,
+      relation: p.level ? REL_LEVELS[p.level - 1][1] : '', markdown: md
+    };
+  }
+
+  window.Elevlogg = { render, onClick, onChange, summary, openLesson, studentExport, view: () => st.view, _entries: () => entries };
   if (window.indexedDB) load(); else { loaded = true; loadErr = new Error('Ingen IndexedDB'); }
 })();
