@@ -362,6 +362,139 @@ window.Grupprum = (() => {
     const step = planStep(plan);
     for (let j = i; j < plan.length; j++) plan[j].date = j + 1 < plan.length ? dates[j + 1] : (lastOld ? addDays(lastOld, step) : '');
   }
+  // Nästa lektionsdatum efter ett datum: klassens lektionsdagar om de finns, annars samma steg som planen brukar ha
+  function nextLessonDate(k, plan, after) {
+    if (!after) return '';
+    const days = (k && k.grDays) || [];
+    if (days.length) for (let i = 1; i <= 21; i++) { const d = addDays(after, i); if (days.includes(weekdayOf(d))) return d; }
+    return addDays(after, planStep(plan));
+  }
+  // Grupprumsplatserna i ett tillfälle, i ordning (varje grupp som sitter i ett grupprum = en plats)
+  const slotsOf = o => o.groups.filter(g => g.loc !== MAIN && g.studentIds.length);
+  // Fyller platser med turer ur kön i tur och ordning – men samma elev kan inte sitta i två rum samtidigt
+  function fillSlots(locIds, pool) {
+    const gr = [];
+    locIds.forEach(loc => {
+      if (!pool.length) return;
+      const taken = new Set(gr.flatMap(t => t.studentIds));
+      const j = pool.findIndex(t => !t.studentIds.some(id => taken.has(id)));
+      if (j < 0) return;
+      const t = pool.splice(j, 1)[0];
+      gr.push({ name: t.name, studentIds: [...t.studentIds], loc });
+    });
+    return gr;
+  }
+  // Alla andra sitter i klassrummet – med grupperna som de var
+  const withMain = (gr, all) => {
+    const inGr = new Set(gr.flatMap(t => t.studentIds));
+    return gr.concat(all.filter(g => g.studentIds.length).map(g => ({ name: g.name, studentIds: g.studentIds.filter(id => !inGr.has(id)), loc: MAIN })).filter(g => g.studentIds.length));
+  };
+  // Några grupper fick inte sitta i grupprummet vid ett tillfälle. De ställs först i kön och får nästa
+  // grupprumsplats i planen – oavsett vilket rum – och alla turer efter flyttas fram ett steg.
+  // Turer som inte får plats i planen längre läggs i nya tillfällen på slutet.
+  // Returnerar { moved, added, removed }.
+  function postponeGroups(h, idxs, markDone) {
+    const { S, klass, room, uid } = B();
+    const k = klass(h.classId);
+    const moved = idxs.map(x => h.groups[x]).filter(g => g && g.loc !== MAIN && g.studentIds.length);
+    if (!moved.length) return { moved: 0, added: 0, removed: false };
+    const { plan } = ordered(h.classId);
+    const i = plan.indexOf(h);
+    const later = h.planned ? plan.slice(i + 1) : plan.slice();
+    moved.forEach(g => { g.loc = MAIN; }); // gruppen satt i klassrummet den här gången
+    let queue = moved.map(g => ({ name: g.name, studentIds: [...g.studentIds] }));
+    later.forEach(o => {
+      if (!queue.length) return;
+      const slots = slotsOf(o);
+      if (!slots.length) return;
+      const pool = queue.concat(slots.map(g => ({ name: g.name, studentIds: [...g.studentIds] })));
+      const gr = fillSlots(slots.map(g => g.loc), pool);
+      queue = pool;
+      o.groups = withMain(gr, o.groups);
+    });
+    // Det som blev över: nya tillfällen efter planens slut
+    let ref = later[later.length - 1] || h;
+    let lastDate = ref.date || '';
+    let added = 0;
+    // Ett tillfälle som lagts till sist tidigare och har lediga platser fylls på först
+    if (queue.length && ref.extraSlots && ref.planned) {
+      const used = slotsOf(ref).map(g => g.loc);
+      const free = ref.extraSlots.slice();
+      used.forEach(l => { const x = free.indexOf(l); if (x >= 0) free.splice(x, 1); });
+      const grNew = fillSlots(free, queue);
+      if (grNew.length) ref.groups = withMain(slotsOf(ref).concat(grNew), ref.groups.concat(grNew.map(g => ({ ...g, loc: MAIN }))));
+    }
+    for (let guard = 0; queue.length && guard < 50; guard++) {
+      const date = nextLessonDate(k, plan, lastDate);
+      const L = date ? (k.grLessons || {})[weekdayOf(date)] : null;
+      const r = (L && room(L.roomId)) || room(ref.roomId);
+      if (!r) break;
+      const off = L ? L.off || [] : [];
+      let locs = (r.groupRooms || []).filter(g => !off.includes(g.id));
+      if (!locs.length) locs = r.groupRooms || [];
+      if (!locs.length) break;
+      const slotIds = locs.flatMap(g => Array(Math.max(1, g.maxGroups || 1)).fill(g.id));
+      const gr = fillSlots(slotIds, queue);
+      if (!gr.length) break;
+      const e = {
+        id: uid(), classId: h.classId, roomId: r.id, date, note: '', created: new Date().toISOString(),
+        groups: withMain(gr, ref.groups), planned: true, order: nextOrder(h.classId), extraSlots: slotIds,
+        locNames: Object.fromEntries([[MAIN, 'Klassrummet']].concat((r.groupRooms || []).map(g => [g.id, g.name])))
+      };
+      S.gr.history.push(e); plan.push(e);
+      ref = e; lastDate = date; added++;
+    }
+    // Tillfället självt: satt ingen i grupprum tas det bort ur planen, annars kan det markeras som genomfört
+    let removed = false;
+    if (h.planned && !slotsOf(h).length) { S.gr.history = S.gr.history.filter(x => x !== h); removed = true; }
+    else if (h.planned && markDone) { delete h.planned; delete h.order; if (!h.date) h.date = today(); clearPromises(h); }
+    return { moved: moved.length, added, removed };
+  }
+
+  function openPostponeDialog(h) {
+    const { esc, klass, save, render, toast } = B();
+    const k = klass(h.classId);
+    const sById = new Map(k.students.map(s => [s.id, s]));
+    const nm = id => sById.get(id)?.name || '?';
+    const er = entryRooms(h, nm, () => 'Grupprum');
+    const gr = h.groups.map((g, i) => ({ g, i })).filter(({ g }) => g.loc !== MAIN && g.studentIds.length);
+    const whole = !!(h.planned && h.date);
+    const st = { mode: gr.length ? (gr.length > 1 || !whole ? 'groups' : 'whole') : 'whole', sel: new Set(), done: !!(h.planned && h.date && h.date <= today()) };
+    if (!gr.length && !whole) { toast('Ingen grupp sitter i grupprum vid det här tillfället.'); return; }
+    const m = $('#modal');
+    const draw = () => {
+      m.innerHTML = `<form method="dialog" class="modal post-dialog">
+        <h3>Skjut fram – ${esc(h.date ? longDay(h.date) : 'tillfälle utan datum')}</h3>
+        ${whole && gr.length ? `<div class="seg">${[['groups', 'Några grupper kunde inte sitta i grupprum'], ['whole', 'Hela lektionen föll bort']].map(([v, l]) => `<button type="button" class="${st.mode === v ? 'on' : ''}" data-post-mode="${v}">${l}</button>`).join('')}</div>` : ''}
+        ${st.mode === 'groups' ? `
+          <p class="small muted">Markera de grupper som <b>inte</b> fick sitta i grupprummet. De får nästa lediga grupprumsplats i planen – oavsett vilket rum de skulle ha haft – och alla som kommer efter flyttas fram ett steg. Får någon inte plats längre läggs ett nytt tillfälle till på slutet.</p>
+          <div class="post-groups">${gr.map(({ g, i }) => `<button type="button" class="post-group ${st.sel.has(i) ? 'on' : ''}" data-post-group="${i}">
+            <span class="pg-check">${st.sel.has(i) ? '☑' : '☐'}</span>
+            <span><b>${esc(er.name(g.loc))}</b>${g.name ? ` <span class="muted">${esc(g.name)}</span>` : ''}<br><span class="small">${esc(g.studentIds.map(nm).join(', '))}</span></span></button>`).join('')}</div>
+          ${h.planned ? `<label class="check small"><input type="checkbox" data-post-done ${st.done ? 'checked' : ''}> Lektionen har varit – markera tillfället som genomfört för de grupper som satt i grupprum</label>` : ''}`
+        : `<p class="small muted">Tillfället flyttas till nästa datum i planen och resten av planen skjuts fram ett steg. Alla grupper behåller sina platser.</p>`}
+        <div class="row between"><button class="btn ghost" value="cancel">Avbryt</button><button type="button" class="btn primary" data-post-go ${st.mode === 'groups' && !st.sel.size ? 'disabled' : ''}>Skjut fram</button></div>
+      </form>`;
+    };
+    m.onclick = e => {
+      const t = e.target;
+      const md = t.closest('[data-post-mode]'); if (md) { st.mode = md.dataset.postMode; draw(); return; }
+      const pg = t.closest('[data-post-group]'); if (pg) { const i = +pg.dataset.postGroup; st.sel.has(i) ? st.sel.delete(i) : st.sel.add(i); draw(); return; }
+      if (t.matches('[data-post-done]')) { st.done = t.checked; return; }
+      if (t.closest('[data-post-go]')) {
+        if (st.mode === 'whole') { postpone(h); toast(`Flyttat till ${fmtDay(h.date)} – resten av planen är framskjuten.`); }
+        else {
+          const r = postponeGroups(h, [...st.sel], st.done);
+          toast(`${r.moved === 1 ? 'Gruppen' : r.moved + ' grupper'} skjuts fram till nästa grupprumsplats${r.added ? ` – ${r.added === 1 ? 'ett nytt tillfälle' : r.added + ' nya tillfällen'} har lagts till sist i planen` : ''}.${r.removed ? ' Tillfället är borttaget eftersom ingen satt i grupprum.' : ''}`);
+        }
+        save(); m.close(); return;
+      }
+    };
+    m.onclose = () => { m.onclick = null; render(); };
+    draw();
+    if (!m.open) m.showModal();
+  }
+
   function movePlan(h, dir) {
     const { plan } = ordered(h.classId);
     const i = plan.indexOf(h), j = i + dir;
@@ -690,9 +823,9 @@ window.Grupprum = (() => {
           ${isNext ? '<span class="tag next-tag">Nästa</span>' : ''}${overdue ? '<span class="tag warn-tag" title="Datumet har passerat – markera som genomfört, skjut fram eller ta bort">Passerat</span>' : ''}${multiRoomApp && room(h.roomId) ? `<div class="small muted">${esc(room(h.roomId).name)}</div>` : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
         <div class="pr-groups small">${roomsTxt}</div>
         <div class="pr-acts">${isPlan ? `<button class="btn small-btn" data-gpdone="${h.id}" title="Tillfället har varit – flytta det till genomförda">✓ Genomfört</button>
-          ${h.date ? `<button class="btn small-btn" data-gppost="${h.id}" title="Lektionen föll bort – flytta tillfället till nästa datum och skjut fram resten av planen">↷ Skjut fram</button>` : ''}
+          <button class="btn small-btn" data-gppost="${h.id}" title="Lektionen föll bort, eller några grupper kunde inte sitta i grupprum – skjut fram dem">↷ Skjut fram</button>
           <button class="icon" data-gpmove="${h.id}" data-dir="-1" title="Flytta upp" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon" data-gpmove="${h.id}" data-dir="1" title="Flytta ner" ${i === plan.length - 1 ? 'disabled' : ''}>↓</button>` : ''}
-          <button class="icon" data-ghedit="${h.id}" title="Ändra vilka som sitter var">✎</button><button class="icon danger" data-ghdel="${h.id}" title="Ta bort tillfället">×</button></div>
+          ${!isPlan && slotsOf(h).length ? `<button class="icon" data-gppost="${h.id}" title="Någon grupp fick inte sitta i grupprummet – ge den nästa plats i planen">↷</button>` : ''}<button class="icon" data-ghedit="${h.id}" title="Ändra vilka som sitter var">✎</button><button class="icon danger" data-ghdel="${h.id}" title="Ta bort tillfället">×</button></div>
       </div>`;
     };
     let lastW = null;
@@ -954,7 +1087,7 @@ window.Grupprum = (() => {
     const gpp = t.closest('[data-gppost]');
     if (gpp) {
       const h = S.gr.history.find(x => x.id === gpp.dataset.gppost);
-      postpone(h); toast(`Flyttat till ${fmtDay(h.date)} – resten av planen är framskjuten.`); return done();
+      openPostponeDialog(h); return true;
     }
     const gpm = t.closest('[data-gpmove]');
     if (gpm) { movePlan(S.gr.history.find(x => x.id === gpm.dataset.gpmove), +gpm.dataset.dir); return done(); }

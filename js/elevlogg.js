@@ -261,6 +261,46 @@
       </div></div>`;
   }
 
+  // ----- Att uppmärksamma: elever utan något positivt, och elever det inte antecknats något om -----
+  // Gäller bara klasser där något antecknats under perioden (annars blir alla "osynliga").
+  const attnDays = () => { const n = cfg().attnDays; return n == null ? 21 : +n; };
+  function attention(k) {
+    const days = attnDays();
+    if (!days || !k) return null;
+    const since = addDays(today(), -(days - 1));
+    const ids = new Set(k.students.map(s => s.id));
+    const recent = entries.filter(e => isEvent(e) && e.date >= since && (e.classId === k.id || ids.has(e.studentId)));
+    if (!recent.length) return null;
+    const lastPos = new Map();
+    entries.forEach(e => { if (e.kind === 'pos' && ids.has(e.studentId) && (!lastPos.get(e.studentId) || e.date > lastPos.get(e.studentId))) lastPos.set(e.studentId, e.date); });
+    const negN = new Map(), any = new Set(), pos = new Set();
+    recent.forEach(e => {
+      any.add(e.studentId); (e.others || []).forEach(o => any.add(o));
+      if (e.kind === 'neg') negN.set(e.studentId, (negN.get(e.studentId) || 0) + 1);
+      if (e.kind === 'pos') pos.add(e.studentId);
+    });
+    entries.forEach(e => { if (e.kind === 'rel' && e.date >= since) any.add(e.studentId); });
+    const byName = (a, b) => a.name.localeCompare(b.name, 'sv');
+    const onlyNeg = k.students.filter(s => negN.get(s.id) && !pos.has(s.id)).sort((a, b) => negN.get(b.id) - negN.get(a.id) || byName(a, b))
+      .map(s => ({ s, neg: negN.get(s.id), lastPos: lastPos.get(s.id) || '' }));
+    const quiet = k.students.filter(s => !any.has(s.id)).sort(byName).map(s => ({ s, lastPos: lastPos.get(s.id) || '' }));
+    return { days, onlyNeg, quiet };
+  }
+  const attnCount = () => B().S.classes.reduce((n, k) => { const a = attention(k); return n + (a ? a.onlyNeg.length : 0); }, 0);
+  function attentionHTML(k, compact) {
+    const { esc } = B();
+    const a = attention(k);
+    if (!a || (!a.onlyNeg.length && !a.quiet.length)) return '';
+    if (compact && (st.attnHidden || {})[k.id]) return '';
+    const lp = x => x.lastPos ? `Senast positivt: ${shortDay(x.lastPos)}` : 'Inget positivt antecknat ännu';
+    const chip = (x, extra) => `<button class="chip attn-chip" data-ellog="${x.s.id}" data-kind="pos" title="${esc(lp(x))} – klicka för att skriva upp något positivt">${esc(x.s.name)}${extra || ''}</button>`;
+    return `<section class="card attn-card"><div class="row between wrap"><h3 class="h3">☀️ Att uppmärksamma${compact ? '' : ` <span class="muted small">senaste ${a.days} dagarna</span>`}</h3>${compact ? `<button class="xbtn" data-elattnoff="${k.id}" title="Dölj för den här gången">×</button>` : ''}</div>
+      ${a.onlyNeg.length ? `<p class="small"><b>Bara negativt</b> på ${a.days} dagar – försök fånga något bra:</p><div class="chips">${a.onlyNeg.map(x => chip(x, ` <small class="bad-text">−${x.neg}</small>`)).join('')}</div>` : ''}
+      ${a.quiet.length ? `<p class="small"><b>Inget alls antecknat</b> på ${a.days} dagar – de tysta behöver också bli sedda:</p><div class="chips">${a.quiet.map(x => chip(x)).join('')}</div>` : ''}
+      <p class="small muted">Klicka på ett namn för att skriva upp något positivt.${compact ? ' Antal dagar ändrar du under ⚙️ Inställningar.' : ''}</p>
+    </section>`;
+  }
+
   // ----- Lektion: snabbregistrering -----
   function renderLesson(body) {
     const { S, esc, klass, room, roomGrid } = B();
@@ -296,6 +336,7 @@
       ${map}
       ${rest.length ? `<div class="el-list">${p ? '<span class="small muted">Inte på kartan:</span>' : ''}${rest.map(s => `<button class="chip el-chip" data-ellog="${s.id}">${esc(s.name)} ${badge(s.id)}</button>`).join('')}</div>` : ''}
     </section>
+    ${attentionHTML(k, true)}
     ${(() => { const ids = new Set(k.students.map(x => x.id)); const tr = ladderAll().filter(x => ids.has(x.sid)); return tr.length ? `<section class="card ladder-card"><h3 class="h3">📶 Trappan föreslår (${tr.length})</h3>${tr.slice(0, 6).map(ladderRow).join('')}${tr.length > 6 ? '<button class="linkbtn small" data-elview="trappa">Visa alla …</button>' : ''}</section>` : ''; })()}
     <section class="card"><h3 class="h3">Idag i ${esc(k.name)} (${todays.length})</h3>
       ${todays.length ? `<div class="elog-list">${todays.map(e => entryHTML(e, { noDate: true })).join('')}</div>` : '<p class="muted small">Inget antecknat idag.</p>'}
@@ -325,7 +366,7 @@
     const wd = [0, 0, 0, 0, 0];
     own.filter(e => e.kind === 'neg').forEach(e => { const i = wdIdx(e.date); if (i < 5) wd[i]++; });
     return `<section class="card">
-      <div class="row between wrap"><h2 class="h">${esc(s.name)} <span class="muted small">${esc(k.name)}${s.fullName && s.fullName !== s.name ? ' · ' + esc(s.fullName) : ''}</span></h2><button class="btn primary small-btn" data-ellog="${s.id}">+ Ny händelse</button></div>
+      <div class="row between wrap"><h2 class="h">${esc(s.name)} <span class="muted small">${esc(k.name)}${s.fullName && s.fullName !== s.name ? ' · ' + esc(s.fullName) : ''}</span></h2><div class="row gap"><button class="btn small-btn" data-elmeeting="${s.id}" title="Sammanställning att skriva ut inför mentorssamtal, utvecklingssamtal eller elevhälsomöte">🖨 Inför möte</button><button class="btn primary small-btn" data-ellog="${s.id}">+ Ny händelse</button></div></div>
       <div class="el-stats">
         <div class="el-stat neg"><b>${nNeg}</b><span>negativa</span></div>
         <div class="el-stat pos"><b>${nPos}</b><span>positiva</span></div>
@@ -348,6 +389,140 @@
       ${list.length ? `<div class="elog-list">${list.map(e => entryHTML(e, { idx, forStudent: s.id, hideName: true })).join('')}</div>` : '<p class="muted small">Inga händelser under perioden.</p>'}
     </section>`;
   }
+  // ----- Sammanställning inför möte (utskrift) -----
+  const MEET_PARTS = [
+    ['overview', 'Översikt – antal, det vanligaste, när och hur eleven reagerar', true],
+    ['positive', 'Det som fungerar – alla positiva anteckningar', true],
+    ['relation', 'Relation, intressen och relationsinsatser', true],
+    ['tried', 'Vad som har prövats – planer, trappan, åtgärder och effekt', true],
+    ['follow', 'Att följa upp', true],
+    ['timeline', 'Alla händelser i datumordning', true],
+    ['notes', 'Dina anteckningar till händelserna', true],
+    ['obsidian', 'Fält från elevens fil i Obsidian (t.ex. anpassningar)', false]
+  ];
+  function openMeeting(sid) {
+    const { esc } = B();
+    const info = studentIndex().get(sid);
+    if (!info) return;
+    const o = st.meet = st.meet || { period: 'term', names: false, parts: Object.fromEntries(MEET_PARTS.map(([k2, , on]) => [k2, on])) };
+    const m = $('#modal');
+    const linked = window.Obsidian && window.Obsidian.linked(sid);
+    m.innerHTML = `<form method="dialog" class="modal meet-dialog">
+      <h3>🖨 Inför möte – ${esc(info.s.name)}</h3>
+      <p class="small muted">En sammanställning att skriva ut, eller spara som PDF, inför t.ex. mentorssamtal, utvecklingssamtal eller elevhälsomöte. Den skapas här på datorn – inget skickas någonstans.</p>
+      <label class="field">Period <select data-meet="period">${PERIODS.map(([v2, l]) => `<option value="${v2}" ${o.period === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="meet-parts">${MEET_PARTS.map(([k2, l]) => k2 === 'obsidian' && !linked ? '' : `<label class="check small"><input type="checkbox" data-meetpart="${k2}" ${o.parts[k2] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <label class="check small meet-names"><input type="checkbox" data-meet="names" ${o.names ? 'checked' : ''}> <span>Visa andra elevers namn <span class="muted">– annars står det <i>en klasskamrat</i>, bra när vårdnadshavare är med. Namn som du själv skrivit i anteckningarna ändras inte, så bocka ur <i>Dina anteckningar</i> om de innehåller andra elevers namn.</span></span></label>
+      <div class="row between"><button class="btn ghost" value="cancel">Avbryt</button><button type="button" class="btn primary" data-meetgo>Skriv ut / spara som PDF</button></div>
+    </form>`;
+    m.onchange = e => {
+      const t = e.target;
+      if (t.dataset.meet === 'period') o.period = t.value;
+      if (t.dataset.meet === 'names') o.names = t.checked;
+      if (t.dataset.meetpart) o.parts[t.dataset.meetpart] = t.checked;
+    };
+    m.onclick = async e => {
+      if (!e.target.closest('[data-meetgo]')) return;
+      const w = window.open('', '_blank');
+      if (!w) { B().toast('Webbläsaren stoppade utskriftsfönstret – tillåt popup-fönster för sidan.'); return; }
+      w.document.write('<p style="font-family:Arial">Förbereder …</p>');
+      const html = await meetingDoc(sid, o);
+      w.document.open(); w.document.write(html); w.document.close();
+      m.close();
+    };
+    m.onclose = () => { m.onclick = null; m.onchange = null; };
+    if (!m.open) m.showModal();
+  }
+  function periodFrom(period) { const keep = st.period; st.period = period; const f = periodStart(); st.period = keep; return f; }
+  async function meetingDoc(sid, o) {
+    const { esc } = B();
+    const idx = studentIndex();
+    const { s, k } = idx.get(sid);
+    const from = periodFrom(o.period);
+    const P = o.parts;
+    const other = id => (o.names ? (idx.get(id) ? idx.get(id).s.name : '?') : 'en klasskamrat');
+    const others = ids => { const list = ids.filter(id => id !== sid); if (!list.length) return ''; if (o.names) return list.map(other).join(', '); return list.length === 1 ? 'en klasskamrat' : `${list.length} klasskamrater`; };
+    const fmtD = iso => new Date(iso + 'T12:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
+    const ev = entries.filter(e => isEvent(e) && e.date >= from && (e.studentId === sid || (e.others || []).includes(sid))).sort((a, b) => a.ts.localeCompare(b.ts));
+    const own = ev.filter(e => e.studentId === sid);
+    const neg = own.filter(e => e.kind === 'neg'), pos = own.filter(e => e.kind === 'pos');
+    const countBy = (items, fn) => { const mm = new Map(); items.forEach(e => [].concat(fn(e)).forEach(x => { if (x) mm.set(x, (mm.get(x) || 0) + 1); })); return [...mm.entries()].sort((a, b) => b[1] - a[1]); };
+    const list = (pairs, max = 6) => pairs.length ? `<ul>${pairs.slice(0, max).map(([l, n]) => `<li>${esc(l)} <span class="n">(${n})</span></li>`).join('')}</ul>` : '<p class="m">–</p>';
+    const firstDate = ev.length ? ev[0].date : '';
+    const periodTxt = o.period === 'all' ? (firstDate ? `${fmtD(firstDate)} – ${fmtD(today())}` : 'allt') : `${fmtD(from)} – ${fmtD(today())}`;
+    const parts = [];
+    if (P.overview) {
+      const RK = ['direct', 'again', 'after', 'not'];
+      const resp = RK.map(r => [RESP_LABEL[r], own.filter(e => e.response === r).length]).filter(x => x[1]);
+      const wd = [0, 0, 0, 0, 0]; neg.forEach(e => { const i = wdIdx(e.date); if (i < 5) wd[i]++; });
+      const months = countBy(own, e => e.date.slice(0, 7)).sort((a, b) => a[0].localeCompare(b[0]));
+      const mName = ym => new Date(ym + '-15T12:00').toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' });
+      const subj = countBy(own, e => e.subject);
+      parts.push(`<h2>Översikt</h2>
+        <table class="nums"><tr><td><b>${neg.length}</b> negativa</td><td><b>${pos.length}</b> positiva</td><td><b>${ev.length - own.length}</b> gånger inblandad när en annan elev antecknats</td></tr></table>
+        <div class="cols"><div><h3>Vanligast – negativt</h3>${list(countBy(neg, labelOf))}</div><div><h3>Vanligast – positivt</h3>${list(countBy(pos, labelOf))}</div></div>
+        <div class="cols"><div><h3>Vid tillsägelse</h3>${list(resp, 4)}</div><div><h3>Vad hände precis innan</h3>${list(countBy(own, e => (e.context || []).map(ctxLabel)), 5)}</div></div>
+        <div class="cols"><div><h3>Negativa per veckodag</h3><p>${WD.slice(0, 5).map((d, i) => `${d.slice(0, 3)}: <b>${wd[i]}</b>`).join(' · ')}</p></div>
+          <div><h3>Per månad</h3><p>${months.length ? months.map(([ym]) => `${mName(ym)}: <b>−${own.filter(e => e.kind === 'neg' && e.date.startsWith(ym)).length}</b> / <b>+${own.filter(e => e.kind === 'pos' && e.date.startsWith(ym)).length}</b>`).join(' · ') : '–'}</p></div></div>
+        ${subj.length > 1 ? `<h3>Per ämne</h3><p>${subj.map(([l, n]) => `${esc(l)}: <b>${n}</b>`).join(' · ')}</p>` : ''}
+        ${o.names ? (() => { const w = countBy(ev, e => [e.studentId, ...(e.others || [])].filter(x => x !== sid)).slice(0, 5); return w.length ? `<h3>Oftast tillsammans med</h3><p>${w.map(([id, n]) => `${esc(other(id))} (${n})`).join(', ')}</p>` : ''; })() : ''}`);
+    }
+    if (P.positive) parts.push(`<h2>Det som fungerar</h2>${pos.length ? `<ul>${pos.slice().reverse().map(e => `<li><span class="d">${esc(fmtD(e.date))}</span> ${esc(labelOf(e))}${e.subject ? ` <span class="m">(${esc(e.subject)})</span>` : ''}${P.notes && e.note ? ` – ${esc(e.note)}` : ''}</li>`).join('')}</ul>` : '<p class="m">Inga positiva anteckningar under perioden.</p>'}`);
+    if (P.relation) {
+      const p = profile(sid) || {};
+      const ins = entries.filter(e => e.studentId === sid && e.kind === 'rel' && e.date >= from).sort((a, b) => b.ts.localeCompare(a.ts));
+      parts.push(`<h2>Relation</h2><p>Lärarens bedömning: <b>${p.level ? REL_LEVELS[p.level - 1][1].toLowerCase() : 'inte bedömd'}</b>${p.levelDate ? ` (${esc(fmtD(p.levelDate))})` : ''}</p>
+        ${p.interests ? `<p>Intressen: ${esc(p.interests)}</p>` : ''}
+        ${ins.length ? `<h3>Relationsinsatser</h3><ul>${ins.map(e => `<li><span class="d">${esc(fmtD(e.date))}</span> ${esc(e.note)}</li>`).join('')}</ul>` : ''}`);
+    }
+    if (P.tried) {
+      const p = profile(sid) || {};
+      const plans = Object.entries(p.plans || {}).filter(([, v]) => v);
+      const lad = (p.ladderLog || []).filter(l => l.ts.slice(0, 10) >= from).sort((a, b) => a.ts.localeCompare(b.ts));
+      const acts = countBy(own.filter(e => e.action), e => e.action);
+      const eff = effectData(s).filter(x => x.d0 >= from);
+      parts.push(`<h2>Vad som har prövats</h2>
+        ${plans.length ? `<h3>Planer</h3>${plans.map(([bid, txt]) => `<p><b>${esc((behaviorOf(bid) || {}).label || '?')}</b>${(p.planDates || {})[bid] ? ` <span class="m">(sedan ${esc(fmtD(p.planDates[bid].slice(0, 10)))})</span>` : ''}<br>${esc(txt).replace(/\n/g, '<br>')}</p>`).join('')}` : ''}
+        ${lad.length ? `<h3>Steg som tagits</h3><ul>${lad.map(l => `<li><span class="d">${esc(fmtD(l.ts.slice(0, 10)))}</span> ${esc(l.text)}</li>`).join('')}</ul>` : ''}
+        ${acts.length ? `<h3>Åtgärder i stunden</h3>${list(acts, 8)}` : ''}
+        ${eff.length ? `<h3>Effekt</h3><table class="eff"><tr><th></th><th>Före</th><th>Efter</th><th></th></tr>${eff.map(x => `<tr><td>${esc(x.label)} <span class="m">(${esc(fmtD(x.d0))})</span></td><td>${x.before}</td><td>${x.after}${x.passed < x.days ? ` <span class="m">(hittills ${x.passed} d)</span>` : ''}</td><td>${TREND[x.trend]}</td></tr>`).join('')}</table><p class="m">Antal negativa anteckningar lika många dagar före och efter.</p>` : ''}
+        ${!plans.length && !lad.length && !acts.length && !eff.length ? '<p class="m">Inget antecknat.</p>' : ''}`);
+    }
+    if (P.follow) {
+      const f = own.filter(e => e.followUp && !e.followDone);
+      parts.push(`<h2>Att följa upp</h2>${f.length ? `<ul>${f.map(e => `<li><span class="d">${esc(fmtD(e.date))}</span> ${esc(labelOf(e))}${P.notes && e.note ? ` – ${esc(e.note)}` : ''}</li>`).join('')}</ul>` : '<p class="m">Inget öppet.</p>'}`);
+    }
+    if (P.timeline) {
+      parts.push(`<h2>Alla händelser</h2>${ev.length ? `<table class="tl"><tr><th>Datum</th><th></th><th>Vad</th><th>Mer</th></tr>${ev.map(e => {
+        const inv = e.studentId !== sid;
+        const bits = [];
+        if (inv) bits.push(`inblandad – antecknat för ${esc(other(e.studentId))}`);
+        else if ((e.others || []).length) bits.push('tillsammans med ' + esc(others(e.others)));
+        if ((e.context || []).length) bits.push('innan: ' + esc(e.context.map(ctxLabel).join(', ').toLowerCase()));
+        if (e.response && !inv) bits.push(esc(RESP_LABEL[e.response].toLowerCase()));
+        if (e.action && !inv) bits.push('åtgärd: ' + esc(e.action));
+        if (P.notes && e.note && !inv) bits.push(`<i>${esc(e.note)}</i>`);
+        return `<tr class="${e.kind}"><td class="d">${esc(shortDay(e.date))} ${esc(hm(e.ts))}${e.subject ? `<br><span class="m">${esc(e.subject)}</span>` : ''}</td><td>${e.kind === 'pos' ? '+' : '−'}</td><td>${esc(labelOf(e))}</td><td>${bits.join('<br>')}</td></tr>`;
+      }).join('')}</table>` : '<p class="m">Inga händelser under perioden.</p>'}`);
+    }
+    if (P.obsidian && window.Obsidian && window.Obsidian.linked(sid)) {
+      const r = await window.Obsidian.fieldsFor(sid).catch(() => null);
+      if (r && r.props && r.props.length) parts.push(`<h2>Från elevens fil</h2><table class="eff">${r.props.map(([k2, v2]) => `<tr><td><b>${esc(k2)}</b></td><td>${esc(v2)}</td></tr>`).join('')}</table>`);
+    }
+    const name = s.fullName || s.name;
+    return `<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><title>${esc(name)} – sammanställning</title>
+      <style>body{font-family:Arial,sans-serif;margin:28px;color:#222;font-size:11pt;line-height:1.4} h1{font-size:19pt;margin:0} .sub{color:#555;margin:2px 0 14px}
+      h2{font-size:13pt;margin:20px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #5b9e8a;color:#24564a} h3{font-size:10.5pt;margin:10px 0 3px} ul{margin:0 0 6px;padding-left:18px} li{margin:1px 0}
+      p{margin:3px 0 6px} .m,.n{color:#777} .d{color:#555;white-space:nowrap;margin-right:4px} .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
+      table{border-collapse:collapse;width:100%;margin:4px 0} td,th{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top} th{background:#f2f2f2}
+      table.nums td{border:none;padding:4px 16px 4px 0;width:auto} table.nums b{font-size:15pt} tr.pos td:nth-child(2){color:#2d7a5a;font-weight:bold} tr.neg td:nth-child(2){color:#b0453a;font-weight:bold}
+      .foot{margin-top:24px;color:#888;font-size:9pt} h2{break-after:avoid} tr{break-inside:avoid} @page{margin:14mm}</style></head>
+      <body><h1>${esc(name)}</h1><p class="sub">${esc(k.name)} · ${esc(periodTxt)} · utskrivet ${esc(fmtD(today()))}</p>
+      ${parts.join('\n')}
+      <p class="foot">Underlag från lärarens anteckningar i Bänkplacering (elevloggen). Anteckningarna är lärarens egna observationer.</p>
+      <script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script></body></html>`;
+  }
+
   // Kort sammanfattning av en elev (rad i listan)
   function studentSummary(s) {
     const from = periodStart();
@@ -480,7 +655,8 @@
       <h3 class="h3">Vecka för vecka</h3>
       <div class="week-bars">${weeks.map(w => `<div class="wb"><div class="wb-col" title="v. ${w.w}: ${w.neg} negativa, ${w.pos} positiva"><span class="wb-pos" style="height:${Math.round(70 * w.pos / maxW)}px"></span><span class="wb-neg" style="height:${Math.round(70 * w.neg / maxW)}px"></span></div><span class="small">v.${w.w}</span></div>`).join('')}</div>
       <p class="small muted">Grönt = positiva, rött = negativa.</p>
-    </section>`;
+    </section>
+    ${attentionHTML(k, false)}`;
   }
 
   // ----- Tid -----
@@ -562,6 +738,10 @@
         <button class="xbtn" data-elladdel="${r.id}" title="Ta bort regeln">×</button></div>`).join('')}
       <button class="btn small-btn" data-elladdadd>+ Ny regel</button>
     </section>
+    <section class="card"><h2 class="h">☀️ Att uppmärksamma</h2>
+      <p class="small muted">Påminner om elever som bara fått negativa anteckningar – eller inga alls – under en tid. Visas i lektionsläget, i klassvyn och på hemskärmen. Gäller bara klasser där du antecknat något under tiden.</p>
+      <label class="field">Antal dagar <input type="number" class="numin" min="0" max="120" data-elattndays value="${attnDays()}"> <span class="small muted">0 = av</span></label>
+    </section>
     <section class="card"><h2 class="h">Ämnen</h2>
       <div class="chips">${L.subjects.map(s => `<span class="chip">${esc(s)} <button class="xbtn" data-elsubjdel="${esc(s)}" title="Ta bort ämnet">×</button></span>`).join('')}</div>
       <div class="row gap"><input id="el-newsubj" placeholder="Nytt ämne"><button class="btn" data-elsubjadd>Lägg till</button></div>
@@ -569,13 +749,13 @@
       <div class="row wrap gap">${S.classes.map(k => `<label class="field">${esc(k.name)} <select data-elclasssubj="${k.id}">${L.subjects.map(s => `<option ${(L.classSubject[k.id] || L.subjects[0]) === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`).join('')}</div>
     </section>
     <section class="card"><h2 class="h">Säkerhetskopia av elevloggen</h2>
-      <p class="small muted">Elevloggen sparas lokalt i den här webbläsaren (${entries.length} anteckningar) och ingår <b>inte</b> i den vanliga säkerhetskopian under Data. Spara kopian på ett säkert ställe – den innehåller anteckningar om eleverna.</p>
+      <p class="small muted">Elevloggen sparas lokalt i den här webbläsaren (${entries.length} anteckningar). Den ingår i den automatiska säkerhetskopian i valvet (📓 Obsidian) och i säkerhetskopian under <b>Data</b>. Här kan du ladda ner <i>bara</i> elevloggen. Spara kopian på ett säkert ställe – den innehåller anteckningar om eleverna.</p>
       <div class="row gap"><button class="btn primary" data-elexport>Ladda ner säkerhetskopia</button><label class="btn">Läs in säkerhetskopia<input type="file" accept=".json,application/json" data-elimport hidden></label></div>
     </section>`;
   }
 
   // ---------- Dialog: ny eller ändrad händelse ----------
-  function openEntry(studentId, entryId) {
+  function openEntry(studentId, entryId, startKind) {
     const { esc, klass, toast, uid } = B();
     const L = cfg();
     const old = entryId ? entries.find(x => x.id === entryId) : null;
@@ -590,7 +770,7 @@
     const d = old ? JSON.parse(JSON.stringify(old)) : {
       id: uid(), studentId: sid, classId: k.id, subject: st.view === 'lektion' ? st.subject : (L.classSubject[k.id] || L.subjects[0] || ''),
       date: isoOf(now), ts: isoOf(now) + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
-      created: now.toISOString(), kind: 'neg', behaviorId: null, others: [], response: '', action: '', note: '', followUp: false,
+      created: now.toISOString(), kind: startKind === 'pos' ? 'pos' : 'neg', behaviorId: null, others: [], response: '', action: '', note: '', followUp: false,
       neighbors: nb.close, placement: p ? p.name : ''
     };
     let showAll = false, adding = false, addingCtx = false;
@@ -743,21 +923,30 @@
     void S;
   }
   // Effekt: hur ofta det hände före och efter en plan eller en åtgärd från trappan
-  function effectCard(s) {
-    const { esc } = B();
+  // Före/efter för planer och steg i trappan
+  function effectData(s) {
     const p = profile(s.id) || {};
     const items = [];
     Object.entries(p.planDates || {}).forEach(([bid, ts]) => { if ((p.plans || {})[bid]) items.push({ ts, label: `Plan: ${(behaviorOf(bid) || {}).label || '?'}`, bid, days: 14 }); });
     (p.ladderLog || []).forEach(l => { const bid = l.key.includes(':') ? l.key.split(':')[1] : null; const r = cfg().ladder.find(x => l.key.startsWith(x.id)); items.push({ ts: l.ts, label: `Trappan: ${l.text}`, bid: bid && behaviorOf(bid) ? bid : null, days: r ? r.days : 14 }); });
-    if (!items.length) return '';
     const neg = entries.filter(e => e.kind === 'neg' && e.studentId === s.id);
-    const rows = items.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 8).map(it => {
+    return items.sort((a, b) => b.ts.localeCompare(a.ts)).map(it => {
       const d0 = it.ts.slice(0, 10);
       const before = neg.filter(e => (!it.bid || e.behaviorId === it.bid) && e.date >= addDays(d0, -it.days) && e.ts <= it.ts).length;
       const passed = Math.min(it.days, Math.round((new Date(today() + 'T12:00') - new Date(d0 + 'T12:00')) / 864e5));
       const after = neg.filter(e => (!it.bid || e.behaviorId === it.bid) && e.ts > it.ts && e.date <= addDays(d0, it.days)).length;
-      const trend = passed < 3 ? '<span class="muted">för tidigt att säga</span>' : after < before ? '<span class="good-text">▼ färre</span>' : after > before ? '<span class="bad-text">▲ fler</span>' : '<span class="muted">= lika</span>';
-      return `<div class="eff-row"><span>${esc(it.label)} <span class="small muted">(${esc(shortDay(d0))})</span></span><span class="small">${it.days} dagar före: <b>${before}</b> · efter${passed < it.days ? ` (hittills ${passed} d)` : ''}: <b>${after}</b> ${trend}</span></div>`;
+      const trend = passed < 3 ? 'early' : after < before ? 'down' : after > before ? 'up' : 'same';
+      return Object.assign({}, it, { d0, before, after, passed, trend });
+    });
+  }
+  const TREND = { early: 'för tidigt att säga', down: '▼ färre', up: '▲ fler', same: '= lika' };
+  function effectCard(s) {
+    const { esc } = B();
+    const items = effectData(s);
+    if (!items.length) return '';
+    const rows = items.slice(0, 8).map(it => {
+      const trend = `<span class="${it.trend === 'down' ? 'good-text' : it.trend === 'up' ? 'bad-text' : 'muted'}">${TREND[it.trend]}</span>`;
+      return `<div class="eff-row"><span>${esc(it.label)} <span class="small muted">(${esc(shortDay(it.d0))})</span></span><span class="small">${it.days} dagar före: <b>${it.before}</b> · efter${it.passed < it.days ? ` (hittills ${it.passed} d)` : ''}: <b>${it.after}</b> ${trend}</span></div>`;
     }).join('');
     return `<section class="card"><h3 class="h3">📈 Effekt</h3><p class="small muted">Hur ofta det hände före och efter att du lade in en plan eller gjorde något från trappan.</p>${rows}</section>`;
   }
@@ -906,12 +1095,14 @@
   function onClick(e) {
     const t = e.target;
     const { toast } = B();
-    if (window.Obsidian && t.closest('[data-obs], [data-obsunlink], [data-obsrename], [data-obsadd], [data-obsimport], [data-obsunskip], [data-obsrenameall], [data-obsincl]')) { window.Obsidian.onClick(e); return true; }
+    if (window.Obsidian && t.closest('[data-obs], [data-obsunlink], [data-obsrename], [data-obsadd], [data-obsimport], [data-obsunskip], [data-obsrenameall], [data-obsincl], [data-obsrestore]')) { window.Obsidian.onClick(e); return true; }
     const cp = t.closest('[data-elcopyplan]');
     if (cp) { const ta = cp.closest('.plan-item').querySelector('textarea'); const txt = `${cp.dataset.label}: ${ta.value}`; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Planen är kopierad – klistra in den i Obsidian.'), () => toast('Kunde inte kopiera.')); return true; }
     const vb = t.closest('[data-elview]'); if (vb) { st.view = vb.dataset.elview; B().render(); return true; }
     if (t.closest('[data-elfollow]')) { st.view = 'klass'; st.onlyFollow = true; st.period = 'all'; B().render(); return true; }
-    const lg = t.closest('[data-ellog]'); if (lg) { openEntry(lg.dataset.ellog); return true; }
+    const lg = t.closest('[data-ellog]'); if (lg) { openEntry(lg.dataset.ellog, null, lg.dataset.kind); return true; }
+    const mt = t.closest('[data-elmeeting]'); if (mt) { openMeeting(mt.dataset.elmeeting); return true; }
+    const ao = t.closest('[data-elattnoff]'); if (ao) { st.attnHidden = st.attnHidden || {}; st.attnHidden[ao.dataset.elattnoff] = true; B().render(); return true; }
     const ed = t.closest('[data-eledit]'); if (ed) { openEntry(null, ed.dataset.eledit); return true; }
     const dl = t.closest('[data-eldel]');
     if (dl) { if (confirm('Ta bort anteckningen?')) { remove(dl.dataset.eldel); B().render(); toast('Anteckningen är borttagen.'); } return true; }
@@ -992,6 +1183,7 @@
       B().save(); return true;
     }
     if (t.matches('[data-elevclass]')) { st.evClass = t.value; B().render(); return true; }
+    if (t.matches('[data-elattndays]')) { cfg().attnDays = Math.max(0, Math.min(120, +t.value || 0)); B().save(); return true; }
     if (t.matches('[data-elinterests]')) { saveProfile(t.dataset.elinterests, { interests: t.value.trim() }); B().toast('Sparat.'); return true; }
     if (t.matches('[data-elplan]')) { const p0 = profile(t.dataset.elplan) || {}; const plans = Object.assign({}, p0.plans); if (t.value.trim()) plans[t.dataset.beh] = t.value.trim(); else delete plans[t.dataset.beh]; saveProfile(t.dataset.elplan, { plans }); B().toast('Planen är sparad.'); return true; }
     if (t.matches('[data-elimport]')) { importBackup(t.files[0]); t.value = ''; return true; }
@@ -1034,7 +1226,7 @@
   // Siffror till hemskärmen
   function summary() {
     const t = today();
-    return { loaded, ladder: ladderAll().length, rel: relSuggestCount(), today: entries.filter(e => isEvent(e) && e.date === t).length, follow: entries.filter(e => e.followUp && !e.followDone).length, total: entries.length };
+    return { loaded, ladder: ladderAll().length, rel: relSuggestCount(), attn: attnCount(), today: entries.filter(e => isEvent(e) && e.date === t).length, follow: entries.filter(e => e.followUp && !e.followDone).length, total: entries.length };
   }
   function openLesson(classId) { if (classId) st.classId = classId; st.view = 'lektion'; }
 
@@ -1101,6 +1293,17 @@
     };
   }
 
-  window.Elevlogg = { render, onClick, onChange, summary, openLesson, studentExport, view: () => st.view, _entries: () => entries };
+  // Ersätter hela elevloggen (vid återställning från säkerhetskopia)
+  async function replaceAll(list) {
+    entries = list.filter(e => e && e.id && e.studentId);
+    if (!db) return;
+    await new Promise(res => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const os = tx.objectStore(STORE);
+      os.clear(); entries.forEach(e => os.put(e));
+      tx.oncomplete = res; tx.onerror = res;
+    });
+  }
+  window.Elevlogg = { render, onClick, onChange, summary, openLesson, studentExport, replaceAll, view: () => st.view, setView: v => { st.view = v; }, _entries: () => entries };
   if (window.indexedDB) load(); else { loaded = true; loadErr = new Error('Ingen IndexedDB'); }
 })();

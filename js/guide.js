@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2448,438],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2440,1470],"logg-handelser":[2448,1116],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790],"logg-obsidian":[2372,1026],"logg-obsidian-elev":[2448,460],"logg-trappa":[2440,498],"logg-trappa-regler":[2440,632],"logg-elevlista":[2440,2600]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2440,516],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2440,1470],"logg-handelser":[2448,1116],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790],"logg-obsidian":[2372,1026],"logg-obsidian-elev":[2448,460],"logg-trappa":[2440,498],"logg-trappa-regler":[2440,632],"logg-elevlista":[2440,2600],"gr-skjut-fram":[1120,1260],"logg-uppmarksamma":[2440,562],"logg-mote-utskrift":[1800,2500],"hem-kopia":[2440,320],"logg-sakerhetskopia":[2440,966],"logg-mote":[1144,1192]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -468,9 +468,18 @@ Noah, k, med!: en kille</pre>
         <p>I planen kan du för varje tillfälle:</p>
         <ul>
           <li><b>✓ Genomfört</b> – när lektionen har varit. Tillfället flyttas till <i>Genomförda</i>.</li>
-          <li><b>↷ Skjut fram</b> – när en lektion <b>faller bort</b>. Tillfället flyttas till nästa datum i planen, och alla senare tillfällen skjuts fram ett steg. Det sista får ett nytt datum efter det sista.</li>
+          <li><b>↷ Skjut fram</b> – när en lektion faller bort, eller när bara <b>några</b> av grupperna fick sitta i grupprum (se nedan).</li>
           <li><b>Ändra datum</b> direkt i datumrutan, <b>↑ ↓</b> för att byta ordning (datumen står kvar), <b>✎</b> för att ändra vilka som sitter var och <b>×</b> för att ta bort.</li>
         </ul>
+
+        <h4>Skjut fram – hela lektionen eller bara vissa grupper</h4>
+        <p>När du trycker <b>↷ Skjut fram</b> väljer du vad som hände:</p>
+        <ul>
+          <li><b>Några grupper kunde inte sitta i grupprum</b> – t.ex. för att ett av rummen var upptaget. Markera de grupper som <i>inte</i> fick sitta där. De ställs först i kön och får <b>nästa lediga grupprumsplats</b> i planen, och alla som kommer efter flyttas fram ett steg. Det spelar ingen roll vilket rum gruppen skulle ha haft – det är tillfällena som räknas. Får någon inte plats längre läggs ett nytt tillfälle till sist i planen. Har lektionen varit bockar du i att tillfället ska markeras som genomfört för grupperna som faktiskt satt i grupprum.</li>
+          <li><b>Hela lektionen föll bort</b> – tillfället flyttas till nästa datum och resten av planen skjuts fram ett steg. Alla grupper behåller sina platser.</li>
+        </ul>
+        ${fig('gr-skjut-fram', 'En grupp kunde inte sitta i grupprum – den får nästa lediga plats i planen.')}
+        <p>Har du redan markerat tillfället som genomfört finns <b>↷</b> också under <i>Genomförda tillfällen</i>.</p>
 
         <h3 id="g-gr-reg"><span class="gnum">10</span>Lägg in tillfällen som redan varit</h3>
         <p>Har grupprummen använts innan du började med appen? Tryck <b>+ Registrera tidigare tillfälle</b> i Grupprumsplanen. Fyll i datum om du vet det, välj ett grupprum och klicka på eleverna som satt där – sedan nästa rum. Alla andra räknas som att de satt i klassrummet. Då vet appen vilka som redan haft sin tur.</p>
@@ -505,7 +514,7 @@ Noah, k, med!: en kille</pre>
     },
     {
       id: 'g-logg', icon: '📝', title: 'Elevlogg', lead: 'Skriv upp vad som händer under lektionen och se mönster per elev, klass och vecka.',
-      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-elev', 'Per elev'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-data', 'Var sparas loggen?']],
+      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
       body: () => `
         <p>Elevloggen är för dina egna anteckningar om vad som händer på lektionerna – <b>både positivt och negativt</b>. Den använder samma elever och samma bänkplaceringar som resten av appen, så du behöver inte lägga in något två gånger.</p>
         <h3 id="g-logg-lektion">Under lektionen</h3>
@@ -551,10 +560,28 @@ Noah, k, med!: en kille</pre>
         <p><b>📈 Effekt</b> på elevens sida visar, för varje plan och varje ✓ Gjort, hur många gånger beteendet hände före och efter – så att du ser om det hjälpte.</p>
         <p><b>Ofta inblandade tillsammans:</b> klassvyn visar elever som ofta är med i samma negativa händelser. Tryck <b>Ska inte sitta med varandra</b> så håller bänkplaceringen isär dem nästa gång du lottar.</p>
         <p>Under ⚡ Händelser står också i vilka <b>situationer</b> negativa händelser oftast sker, med förslag på hur de kan förebyggas.</p>
+        <h3 id="g-logg-uppm">Att uppmärksamma</h3>
+        <p>Det är lätt att anteckningarna mest blir negativa – och att de tysta eleverna inte syns alls. Rutan <b>☀️ Att uppmärksamma</b> visar två grupper:</p>
+        <ul>
+          <li><b>Bara negativt</b> – elever som fått negativa anteckningar men inget positivt de senaste 21 dagarna. Försök fånga något bra.</li>
+          <li><b>Inget alls antecknat</b> – elever du inte skrivit något om alls. De behöver också bli sedda.</li>
+        </ul>
+        <p>Klicka på ett namn så öppnas en ny anteckning med <b>＋ Positivt</b> redan valt. Rutan visas i lektionsläget (stäng den med × för stunden), längst ner i klassvyn, och antalet med bara negativt syns på hemskärmen. Den gäller bara klasser där du antecknat något under tiden. Antal dagar ändrar du under ⚙️ Inställningar (0 stänger av).</p>
+        ${fig('logg-uppmarksamma', 'Att uppmärksamma i lektionsläget.')}
         <h3 id="g-logg-elev">Per elev</h3>
         <p>Under <b>👤 Elev</b> ser du direkt en lista över alla elever som har anteckningar under perioden – de med förslag från trappan och flest negativa först. Varje rad visar antal negativa och positiva, det vanligaste och när det senast hände. <b>Fäll ut</b> en elev för att se allt: antal, vad som hänt oftast, hur eleven brukar reagera på tillsägelse, vilka elever som oftast är inblandade, vilka veckodagar det händer, relation, planer, effekt och hela tidslinjen.</p>
         ${fig('logg-elevlista', 'Elever med anteckningar – en utfälld.')}
         <p>Väljer du en <b>klass</b> visas alla elever i klassen. Väljer du också en <b>elev</b> visas bara den eleven, direkt utfälld. Välj period (vecka, månad, termin …) och filtrera på negativt/positivt, ämne eller <i>bara att följa upp</i>.</p>
+        <h3 id="g-logg-mote">Inför möte</h3>
+        <p>Inför mentorssamtal, utvecklingssamtal eller elevhälsomöte trycker du <b>🖨 Inför möte</b> på elevens sida. Välj period och vad som ska vara med:</p>
+        <ul>
+          <li><b>Översikt</b> – antal, det vanligaste negativa och positiva, hur eleven reagerar på tillsägelse, vad som hände precis innan, veckodagar och månad för månad.</li>
+          <li><b>Det som fungerar</b> – alla positiva anteckningar. Bra att börja med.</li>
+          <li><b>Relation</b>, <b>Vad som har prövats</b> (planer, steg i trappan, åtgärder och effekt), <b>Att följa upp</b> och <b>alla händelser</b>.</li>
+        </ul>
+        <p>Andra elevers namn döljs från början och ersätts med <i>en klasskamrat</i> – bra när vårdnadshavare är med. Namn som du själv skrivit i anteckningarna ändras inte, så bocka ur <i>Dina anteckningar</i> om det behövs. Tryck <b>Skriv ut / spara som PDF</b>. Sammanställningen skapas på datorn – inget skickas någonstans.</p>
+        ${fig('logg-mote', 'Välj vad som ska vara med.')}
+        ${fig('logg-mote-utskrift', 'Början av utskriften.')}
         <h3 id="g-logg-klass">Per klass</h3>
         <p>Under <b>👥 Klass</b> ser du på samma sätt alla klasser med anteckningar. Fäll ut en klass – eller välj den överst – för att se vad som utmärker sig: det vanligaste, en tabell med elever och beteenden, elever som ofta är inblandade tillsammans, vilka som inte har några anteckningar och utvecklingen vecka för vecka. Klicka på ett namn för att gå till eleven.</p>
         ${fig('logg-klass', 'En klass.')}
@@ -580,17 +607,24 @@ Noah, k, med!: en kille</pre>
         <p><b>Det appen skriver:</b> appen skriver <i>aldrig</i> i dina elevfiler. Den skriver en egen fil per elev i mappen <code>Elevloggar</code>, t.ex. <code>Anna Andersson – logg.md</code>, med egenskaper för Bases (<code>typ: elevlogg</code>, antal positiva och negativa, senaste händelse, vanligaste beteende, att följa upp, relation) och loggen månad för månad. Filen skrivs om varje gång något ändras, så skriv inte i den. Vill du se loggen i elevens egen fil lägger du till <code>![[Anna Andersson – logg]]</code> där.</p>
         <p>Nästa gång du öppnar appen kan Chrome behöva din tillåtelse igen – tryck då <b>Tillåt igen</b> under 📓 Obsidian. Ändringar som gjorts under tiden skrivs då till filerna.</p>
         <p>Planer per elev har en knapp <b>📋 Kopiera</b>, så att du kan klistra in en plan som fungerar i fältet <code>åtgärder</code> i din egen elevfil.</p>
+        <h3 id="g-logg-kopia">Automatisk säkerhetskopia</h3>
+        <p>När valvet är kopplat sparar appen en säkerhetskopia av <b>allt</b> – klasser, klassrum, placeringar, grupprum, inställningar och elevloggen – i mappen <code>Elevloggar/Säkerhetskopior</code> i valvet. Det sker ungefär en minut efter att du ändrat något, och när du stänger fliken. Det blir en fil per dag, och de senaste 14 dagarna sparas. Filerna är JSON-filer och syns inte bland anteckningarna i Obsidian. De ligger kvar på datorn, precis som resten av valvet.</p>
+        <p>På hemskärmen ser du när den senaste kopian sparades. Behöver Chrome din tillåtelse igen visas knappen <b>Tillåt igen</b> direkt där.</p>
+        ${fig('hem-kopia', 'Hemskärmen visar när den senaste säkerhetskopian sparades.')}
+        <p>Under 📓 Obsidian finns <b>Säkerhetskopiera nu</b> och <b>Återställ från en säkerhetskopia</b>. Väljer du en kopia att återställa sparas det som finns nu först som en egen kopia (<i>före återställning</i>), så att du kan ångra.</p>
+        ${fig('logg-sakerhetskopia', 'Säkerhetskopiorna i valvet.')}
         <h3 id="g-logg-data">Var sparas loggen?</h3>
-        <p>Elevloggen sparas <b>bara i webbläsaren på din dator</b>, som resten av appen – inget skickas någonstans. Den har en <b>egen säkerhetskopia</b> under ⚙️ Inställningar, eftersom den inte ingår i den vanliga säkerhetskopian under Data. Spara kopian på ett säkert ställe: den innehåller anteckningar om eleverna.</p>
+        <p>Elevloggen sparas <b>bara i webbläsaren på din dator</b>, som resten av appen – inget skickas någonstans. Den ingår i den automatiska säkerhetskopian i valvet och i säkerhetskopian under <b>Data</b>. Under ⚙️ Inställningar kan du också ladda ner bara elevloggen. Spara kopior på ett säkert ställe: de innehåller anteckningar om eleverna.</p>
         ${tip('Elevloggen är för dina egna minnesanteckningar. Följ skolans rutiner för sådant som ska dokumenteras eller rapporteras vidare.', 'warn')}`
     },
     {
       id: 'g-data', icon: '🗂️', title: 'Säkerhetskopia och flera datorer', lead: 'Var allt sparas och hur du flyttar det.',
       body: () => `
-        <p>Appen sparar allt automatiskt i <b>webbläsaren</b> på den dator du använder: klassrum, klasser, önskemål, placeringar och grupprumsschemat. (Elevloggen har en egen säkerhetskopia – se <a href="#" data-gjump="g-logg-data">Elevlogg</a>.) Det finns kvar när du stänger sidan – men bara på den datorn och i den webbläsaren.</p>
+        <p>Appen sparar allt automatiskt i <b>webbläsaren</b> på den dator du använder: klassrum, klasser, önskemål, placeringar och grupprumsschemat och elevloggen. Det finns kvar när du stänger sidan – men bara på den datorn och i den webbläsaren.</p>
         ${fig('data', 'Fliken Data.')}
         <ul>
-          <li><b>Ladda ner säkerhetskopia</b> – sparar allt i en fil. Gör det då och då.</li>
+          <li><b>Automatiskt</b> – har du kopplat ditt Obsidian-valv sparas en säkerhetskopia där varje dag du ändrar något. Se <a href="#" data-gjump="g-logg-kopia">Automatisk säkerhetskopia</a>.</li>
+          <li><b>Ladda ner säkerhetskopia</b> – sparar allt i en fil, också elevloggen. Använd den för att flytta allt till en annan dator.</li>
           <li><b>Återställ från fil (ersätter allt)</b> – läser in en säkerhetskopia och ersätter det som finns. Använd det för att flytta allt till en annan dator.</li>
           <li><b>Importera och lägg till</b> – lägger till det som finns i filen utan att ta bort något. Bra om en kollega har skickat sitt klassrum.</li>
         </ul>

@@ -891,3 +891,28 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .week-grid.compact .wg-day { min-height: 60px; }
 @media (max-width: 760px) { .sum-item > summary { grid-template-columns: 1fr auto; } .si-top, .si-flags { grid-column: 1 / -1; text-align: left; } }
 .rel-card .row input.grow, .row input.grow { flex: 1; min-width: 180px; }
+
+/* v2.7 – skjut fram enskilda grupper */
+.post-dialog .seg { margin: 6px 0 10px; }
+.post-groups { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.post-group { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; }
+.post-group.on { border-color: #e07a5f; background: #fdf1ec; }
+.post-group .pg-check { font-size: 18px; line-height: 1.1; }
+.post-dialog .check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0 14px; }
+
+/* v2.8 – säkerhetskopia */
+.home-bk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.home-bk.ok { background: #eef6f2; color: #2d5e4f; }
+.home-bk.warn { background: #fdf3e4; color: #7a4f12; border: 1px solid #f0d6a8; }
+.home-bk span { flex: 1; min-width: 240px; }
+.bk-table td { padding: 4px 8px; vertical-align: middle; }
+
+/* v2.8 – att uppmärksamma, inför möte */
+.ht-stats i.sun { background: #fdf1d6; color: #8a5a00; }
+.attn-card { border-left: 4px solid #e3b94a; }
+.attn-card .chips { margin: 4px 0 10px; }
+.attn-chip small { font-size: 11px; margin-left: 2px; }
+.meet-dialog { max-width: 620px; }
+.meet-parts { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.meet-parts .check, .meet-names { display: flex; gap: 8px; align-items: flex-start; }
+.meet-names { margin: 6px 0 16px; }

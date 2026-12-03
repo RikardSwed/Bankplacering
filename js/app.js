@@ -6,8 +6,18 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.6.0';
+  const APP_VERSION = '2.8.0';
   const CHANGELOG = [
+    { v: '2.8.0', date: '2026-12-03', items: [
+      '<b>Automatisk säkerhetskopia</b> av allt – också elevloggen – i <i>Elevloggar/Säkerhetskopior</i> i ditt Obsidian-valv. En fil per dag, de senaste 14 dagarna sparas. Hemskärmen visar när den senaste sparades, och under 📓 Obsidian kan du återställa.',
+      'Data: säkerhetskopian du laddar ner innehåller nu också elevloggen.',
+      'Elevlogg: <b>☀️ Att uppmärksamma</b> – elever med bara negativt, eller inget alls antecknat, de senaste 21 dagarna. Klicka på ett namn för att skriva upp något positivt.',
+      'Elevlogg: <b>🖨 Inför möte</b> – en sammanställning per elev att skriva ut eller spara som PDF. Andra elevers namn döljs från början.'
+    ] },
+    { v: '2.7.0', date: '2026-12-03', items: [
+      'Grupprum: <b>↷ Skjut fram</b> kan nu skjuta fram bara de grupper som inte fick sitta i grupprum vid ett tillfälle. De får nästa lediga grupprumsplats i planen – oavsett rum – och resten flyttas fram ett steg.',
+      'Grupprum: ↷ finns också för tillfällen som redan markerats som genomförda.'
+    ] },
     { v: '2.6.0', date: '2026-12-03', items: [
       'Elevlogg: nytt val vid tillsägelse – <b>Slutade en stund – men gjorde om det</b>.',
       '<b>👤 Elev</b> visar en lista utan att du behöver välja: alla elever med anteckningar (eller alla i en vald klass). Fäll ut en elev för att se allt. Välj klass och elev för att bara se en.',
@@ -217,7 +227,10 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch (e) { toast('Kunde inte spara i webbläsaren.'); }
+    if (window.Obsidian && window.Obsidian.changed) window.Obsidian.changed();
   }
+  // Ersätter all data (återställning från säkerhetskopia)
+  function replaceState(d) { S = normalize(JSON.parse(JSON.stringify(d))); save(); }
 
   const ui = { tab: 'hem', roomId: null, classId: null, tool: 'h', flipped: false, sel: null, moving: null, absOpen: false, resFilter: '' };
   try { Object.assign(ui, JSON.parse(localStorage.getItem(KEY + '-ui') || '{}')); } catch (e) { /* ignore */ }
@@ -327,6 +340,17 @@
   }
 
   // ---------- Hemskärm ----------
+  // Raden om säkerhetskopian på hemskärmen
+  function homeBackup() {
+    const O = window.Obsidian;
+    if (!O || !O.backupStatus) return '';
+    const b = O.backupStatus();
+    if (!b.supported && !b.connected) return '';
+    if (!b.connected) return `<p class="home-bk warn"><span>💾 <b>Ingen automatisk säkerhetskopia ännu.</b> Allt finns bara i den här webbläsaren. Koppla ditt Obsidian-valv så sparas en kopia där varje dag du ändrar något.</span> <button class="btn small-btn" data-homebk="connect">Koppla valvet</button></p>`;
+    if (b.perm !== 'granted') return `<p class="home-bk warn"><span>💾 Säkerhetskopian väntar – webbläsaren behöver din tillåtelse till valvet igen${b.lastAt ? ` (senaste kopian: ${esc(b.lastText)})` : ''}.</span> <button class="btn small-btn primary" data-homebk="allow">Tillåt igen</button></p>`;
+    if (b.error && b.pending) return `<p class="home-bk warn"><span>💾 Säkerhetskopian kunde inte sparas: ${esc(b.error)}</span> <button class="btn small-btn" data-homebk="now">Försök igen</button></p>`;
+    return `<p class="home-bk ok">💾 Säkerhetskopia ${b.lastAt ? `sparad ${esc(b.lastText)}` : 'sparas strax'}${b.pending && b.lastAt ? ' – nya ändringar sparas strax' : ''} <span class="muted">(${esc(b.folder)} i valvet)</span></p>`;
+  }
   function renderHome(v) {
     const sum = window.Elevlogg ? window.Elevlogg.summary() : null;
     const nStud = S.classes.reduce((a, k) => a + k.students.length, 0);
@@ -334,10 +358,11 @@
     v.innerHTML = `<div class="wrap home">
       <section class="card home-hero"><h2 class="h">Välkommen</h2>
         <p class="muted">${S.classes.length} ${S.classes.length === 1 ? 'klass' : 'klasser'} · ${nStud} elever · ${S.rooms.length} ${S.rooms.length === 1 ? 'klassrum' : 'klassrum'}. Allt sparas bara här i webbläsaren.</p>
-        ${S.classes.length ? '' : '<p>Ny här? Börja med att lägga in ett klassrum och en klass – eller <button class="btn" data-action="sample">prova med exempeldata</button></p>'}</section>
+        ${S.classes.length ? '' : '<p>Ny här? Börja med att lägga in ett klassrum och en klass – eller <button class="btn" data-action="sample">prova med exempeldata</button></p>'}
+        ${S.classes.length ? homeBackup() : ''}</section>
       <div class="home-grid">
         ${tile('elevlogg', '📝', 'Elevlogg', 'Skriv upp vad som händer under lektionen – positivt och negativt – och se mönster per elev, klass och vecka.',
-          sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}${sum.ladder ? `<i class="warn">📶 ${sum.ladder} förslag från trappan</i>` : ''}</span>` : '')}
+          sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}${sum.ladder ? `<i class="warn">📶 ${sum.ladder} förslag från trappan</i>` : ''}${sum.attn ? `<i class="sun">☀️ ${sum.attn} med bara negativt</i>` : ''}</span>` : '')}
         ${tile('lottning', '🎲', 'Bänkplacering', 'Lotta placeringar med önskemål, kön och platser i rummet.')}
         ${tile('grupprum', '🚪', 'Grupprum', 'Grupper, rumslottning och grupprumsplan för kommande veckor.')}
         ${tile('klasser', '👥', 'Klasser', 'Elever, önskemål och import från formulär.')}
@@ -1209,7 +1234,9 @@ Saga, t, med: Alva; en tjej</pre>
     v.innerHTML = `
       <section class="card">
         <h2 class="h">Säkerhetskopia</h2>
-        <p>Allt sparas automatiskt i den här webbläsaren. Det betyder att det finns kvar när du stänger sidan – men <b>bara på den här datorn, i den här webbläsaren</b>. Ladda ner en säkerhetskopia ibland, och använd den för att flytta dina klasser och klassrum till en annan dator.</p>
+        <p>Allt sparas automatiskt i den här webbläsaren. Det betyder att det finns kvar när du stänger sidan – men <b>bara på den här datorn, i den här webbläsaren</b>.</p>
+        ${(() => { const b = window.Obsidian && window.Obsidian.backupStatus ? window.Obsidian.backupStatus() : null; return b && b.connected ? `<p class="small">💾 Appen säkerhetskopierar automatiskt till <code>${esc(b.folder)}</code> i ditt Obsidian-valv${b.lastAt ? ` – senast ${esc(b.lastText)}` : ''}. Där kan du också återställa (Elevlogg → 📓 Obsidian).</p>` : `<p class="small">💾 Kopplar du ditt Obsidian-valv (Elevlogg → 📓 Obsidian) säkerhetskopierar appen automatiskt dit varje dag du ändrar något.</p>`; })()}
+        <p class="small">Filen du laddar ner här innehåller allt – också elevloggen. Använd den för att flytta allt till en annan dator, och förvara den på ett säkert ställe eftersom den innehåller anteckningar om eleverna.</p>
         <div class="row wrap gap">
           <button class="btn primary" data-action="export">Ladda ner säkerhetskopia</button>
           <label class="btn">Återställ från fil (ersätter allt)<input type="file" accept=".json,application/json" data-import="replace" hidden></label>
@@ -1407,7 +1434,9 @@ Saga, t, med: Alva; en tjej</pre>
       applyTemplate(r, per, rows, join); save(); render();
     },
     'export': () => {
-      const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+      const E = window.Elevlogg;
+      const data = { app: 'bankplacering-backup', version: 1, appVersion: APP_VERSION, created: new Date().toISOString(), state: S, entries: E ? E._entries() : [] };
+      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `bankplacering-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1422,6 +1451,14 @@ Saga, t, med: Alva; en tjej</pre>
 
   function onClick(e) {
     const t = e.target;
+    const hb = t.closest('[data-homebk]');
+    if (hb) {
+      const O = window.Obsidian, a = hb.dataset.homebk;
+      if (a === 'connect') { if (window.Elevlogg && window.Elevlogg.setView) window.Elevlogg.setView('obsidian'); ui.tab = 'elevlogg'; render(); window.scrollTo(0, 0); }
+      if (a === 'allow') O.reconnect().then(render);
+      if (a === 'now') O.writeBackup().then(render);
+      return;
+    }
     const go = t.closest('[data-go]');
     if (go) { ui.tab = go.dataset.go; render(); window.scrollTo(0, 0); return; }
     if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onClick(e)) return;
@@ -1591,13 +1628,19 @@ Saga, t, med: Alva; en tjej</pre>
       const file = t.files[0];
       const mode = t.dataset.import;
       if (!file) return;
-      file.text().then(txt => {
-        const d = JSON.parse(txt);
-        if (!Array.isArray(d.rooms) || !Array.isArray(d.classes)) throw new Error('bad');
+      file.text().then(async txt => {
+        const raw = JSON.parse(txt);
+        // Nya säkerhetskopior innehåller både appens data (state) och elevloggen (entries)
+        const full = raw && raw.app === 'bankplacering-backup';
+        const d = full ? raw.state : raw;
+        const E = window.Elevlogg;
+        if (!d || !Array.isArray(d.rooms) || !Array.isArray(d.classes)) throw new Error('bad');
         if (mode === 'replace') {
-          if (!confirm('Ersätta all data i appen med innehållet i filen?')) return;
+          if (!confirm(full ? 'Ersätta all data i appen – också elevloggen – med innehållet i filen?' : 'Ersätta all data i appen med innehållet i filen?')) return;
           S = normalize(d);
+          if (full && E) await E.replaceAll(raw.entries || []);
         } else {
+          if (full && E) { const have = new Set(E._entries().map(x => x.id)); const add = (raw.entries || []).filter(x => x && x.id && !have.has(x.id)); if (add.length) await E.replaceAll(E._entries().concat(add)); }
           ['rooms', 'classes', 'results'].forEach(key => {
             const have = new Set(S[key].map(x => x.id));
             (d[key] || []).forEach(x => { if (!have.has(x.id)) S[key].push(x); });
@@ -1613,7 +1656,7 @@ Saga, t, med: Alva; en tjej</pre>
 
   // Delas med grupprum.js
   window.BP = {
-    get S() { return S; }, APP_VERSION, ui, save, render, toast, esc, uid, clamp, room, klass, roomGrid, fmtDate, ensureCurrent, miniGrid, generalChips, saveUi, openPicker, openPosPicker
+    get S() { return S; }, APP_VERSION, ui, save, replaceState, render, toast, esc, uid, clamp, room, klass, roomGrid, fmtDate, ensureCurrent, miniGrid, generalChips, saveUi, openPicker, openPosPicker
   };
 
   document.addEventListener('DOMContentLoaded', () => {

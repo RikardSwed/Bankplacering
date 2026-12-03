@@ -39,7 +39,7 @@
     try {
       root = await kvGet('vault');
       perm = await checkPerm(root, false);
-      if (perm === 'granted') { await doScan(); flush(); }
+      if (perm === 'granted') { await doScan(); flush(); backupIfPending(); }
     } catch (e) { root = null; perm = 'none'; }
     rerender();
   }
@@ -52,12 +52,12 @@
     perm = await checkPerm(h, true);
     cfg().vaultName = h.name;
     B().save();
-    if (perm === 'granted') { await doScan(); flush(true); }
+    if (perm === 'granted') { await doScan(); flush(true); backupIfPending(true); }
     rerender();
   }
   async function reconnect() {
     perm = await checkPerm(root, true);
-    if (perm === 'granted') { await doScan(); flush(); }
+    if (perm === 'granted') { await doScan(); flush(); backupIfPending(); }
     rerender();
   }
   async function disconnect() { root = null; perm = 'none'; scan = null; cache.clear(); await kvDel('vault'); rerender(); }
@@ -286,7 +286,7 @@
   }
 
   // ---------- Loggfiler ----------
-  function markDirty(ids) { [].concat(ids).filter(Boolean).forEach(id => dirty.add(id)); clearTimeout(markDirty.t); markDirty.t = setTimeout(() => flush(), 800); }
+  function markDirty(ids) { [].concat(ids).filter(Boolean).forEach(id => dirty.add(id)); clearTimeout(markDirty.t); markDirty.t = setTimeout(() => flush(), 800); changed(); }
   async function flush(all) {
     const o = cfg();
     if (!o.writeLogs || perm !== 'granted' || !root) return;
@@ -335,6 +335,133 @@
     await w.write(fm + body);
     await w.close();
     return true;
+  }
+
+  // ---------- Automatisk säkerhetskopia ----------
+  // All data (klasser, klassrum, placeringar, grupprum, inställningar OCH elevloggen) sparas som en
+  // JSON-fil i <loggmappen>/Säkerhetskopior i valvet – en fil per dag, de senaste 14 dagarna sparas.
+  // Filen skrivs ungefär en minut efter en ändring, och direkt när fliken stängs eller döljs.
+  const META_KEY = 'bankplacering-backup-meta', KEEP_DAYS = 14, KEEP_PRE = 3;
+  const bkName = () => cfg().bkDir || 'Säkerhetskopior';
+  const DAILY = /^bankplacering-\d{4}-\d{2}-\d{2}\.json$/, PRE = /^fore-aterstallning-.*\.json$/;
+  const meta = () => { try { return JSON.parse(localStorage.getItem(META_KEY) || '{}'); } catch (e) { return {}; } };
+  const setMeta = m => { try { localStorage.setItem(META_KEY, JSON.stringify(Object.assign(meta(), m))); } catch (e) { /* ignore */ } };
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const pendingBk = () => { const m = meta(); return (m.changedAt || 0) > (m.lastAt || 0); };
+  let bkTimer = null, bkBusy = false;
+  function schedule(ms) { clearTimeout(bkTimer); bkTimer = setTimeout(() => writeBackup(), ms); }
+  // Anropas vid varje ändring i appen
+  function changed() { setMeta({ changedAt: Date.now() }); if (root && perm === 'granted') schedule(60000); }
+  function backupIfPending(force) { if (force || pendingBk() || !meta().lastAt) schedule(1500); }
+  function backupData() {
+    const E = window.Elevlogg;
+    return { app: 'bankplacering-backup', version: 1, appVersion: B().APP_VERSION, created: new Date().toISOString(), state: B().S, entries: E ? E._entries() : [] };
+  }
+  async function backupDir() {
+    const d = await root.getDirectoryHandle(cfg().folder || 'Elevloggar', { create: true });
+    return d.getDirectoryHandle(bkName(), { create: true });
+  }
+  async function writeBackup(name) {
+    if (perm !== 'granted' || !root) return null;
+    const E = window.Elevlogg;
+    if (E && !E.summary().loaded) { schedule(2000); return null; } // vänta tills elevloggen är inläst
+    if (bkBusy) { schedule(3000); return null; }
+    bkBusy = true;
+    const start = Date.now();
+    try {
+      const dir = await backupDir();
+      const fname = name || `bankplacering-${isoDay(new Date())}.json`;
+      const fh = await dir.getFileHandle(fname, { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(backupData()));
+      await w.close();
+      setMeta({ lastAt: start, lastFile: fname, error: '' });
+      await prune(dir);
+      homeRerender();
+      return fname;
+    } catch (e) { setMeta({ error: String(e && e.message || e) }); return null; }
+    finally { bkBusy = false; }
+  }
+  async function listFiles(dir) {
+    const out = [];
+    for await (const [n, h] of dir.entries()) if (h.kind === 'file' && (DAILY.test(n) || PRE.test(n))) out.push({ name: n, h });
+    return out;
+  }
+  async function prune(dir) {
+    const files = await listFiles(dir);
+    const drop = list => list.sort((a, b) => b.name.localeCompare(a.name));
+    const daily = drop(files.filter(f => DAILY.test(f.name))), pre = drop(files.filter(f => PRE.test(f.name)));
+    for (const f of daily.slice(KEEP_DAYS).concat(pre.slice(KEEP_PRE))) { try { await dir.removeEntry(f.name); } catch (e) { /* ignore */ } }
+  }
+  async function listBackups() {
+    if (perm !== 'granted' || !root) return [];
+    const files = await listFiles(await backupDir());
+    const out = [];
+    for (const f of files) { try { const file = await f.h.getFile(); out.push({ name: f.name, size: file.size, modified: file.lastModified, pre: PRE.test(f.name) }); } catch (e) { /* ignore */ } }
+    return out.sort((a, b) => b.modified - a.modified);
+  }
+  function parseBackup(txt) {
+    const d = JSON.parse(txt);
+    if (d && d.app === 'bankplacering-backup' && d.state && Array.isArray(d.state.classes)) return d;
+    throw new Error('Filen är ingen säkerhetskopia från appen.');
+  }
+  async function restoreBackup(name) {
+    const { toast, render } = B();
+    const dir = await backupDir();
+    const file = await (await dir.getFileHandle(name)).getFile();
+    const d = parseBackup(await file.text());
+    const when = new Date(d.created).toLocaleString('sv-SE').slice(0, 16);
+    if (!confirm(`Återställa allt till säkerhetskopian från ${when}?\n\nKlasser, klassrum, placeringar, grupprum och elevloggen ersätts. Det som finns nu sparas först som en egen säkerhetskopia, så att du kan ångra.`)) return false;
+    const now = new Date();
+    await writeBackup(`fore-aterstallning-${isoDay(now)}-${pad2(now.getHours())}${pad2(now.getMinutes())}.json`);
+    B().replaceState(d.state);
+    if (window.Elevlogg && Array.isArray(d.entries)) await window.Elevlogg.replaceAll(d.entries);
+    render(); flush(true);
+    toast(`Återställt till ${when}.`);
+    return true;
+  }
+  const fmtWhen = ms => {
+    if (!ms) return '';
+    const d = new Date(ms), t = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const days = Math.round((new Date(isoDay(new Date()) + 'T12:00') - new Date(isoDay(d) + 'T12:00')) / 864e5);
+    return days === 0 ? `idag ${t}` : days === 1 ? `igår ${t}` : `${d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} ${t}`;
+  };
+  // Dagsfilens datum står i namnet – tiden är när den senast skrevs
+  function whenOf(f) {
+    const m = f.name.match(/(\d{4}-\d{2}-\d{2})/);
+    if (m && !f.pre && isoDay(new Date(f.modified)) !== m[1]) return new Date(m[1] + 'T12:00').toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
+    return fmtWhen(f.modified);
+  }
+  function backupStatus() {
+    const m = meta();
+    return { supported: supported(), connected: !!root, perm, lastAt: m.lastAt || 0, lastText: fmtWhen(m.lastAt), pending: pendingBk(), error: m.error || '', folder: `${cfg().folder || 'Elevloggar'}/${bkName()}`,
+      daysSince: m.lastAt ? Math.floor((Date.now() - m.lastAt) / 864e5) : null };
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pendingBk() && root && perm === 'granted') writeBackup(); });
+  function homeRerender() { const ui = B() && B().ui; if (ui && ui.tab === 'hem') B().render(); else rerender(); }
+
+  function backupCard() {
+    const { esc } = B();
+    const b = backupStatus();
+    const ok = root && perm === 'granted';
+    return `<section class="card bk-card"><h2 class="h">💾 Automatisk säkerhetskopia</h2>
+      <p class="small muted">All data i appen – klasser, klassrum, placeringar, grupprum, inställningar <b>och elevloggen</b> – sparas som en fil i <code>${esc(b.folder)}</code> i valvet. Det sker ungefär en minut efter att du ändrat något, och när du stänger fliken. En fil per dag; de senaste ${KEEP_DAYS} dagarna sparas. Filerna ligger kvar på datorn och syns inte bland anteckningarna i Obsidian.</p>
+      ${ok ? `<p>${b.lastAt ? `Senaste: <b>${esc(b.lastText)}</b>` : 'Ingen säkerhetskopia ännu.'}${b.pending ? ' <span class="muted small">(nya ändringar sparas strax)</span>' : ''}${b.error ? ` <span class="warn-text small">Senaste försöket misslyckades: ${esc(b.error)}</span>` : ''}</p>
+        <div class="row wrap gap"><button class="btn primary" data-obs="backupnow">Säkerhetskopiera nu</button></div>
+        <details class="add-box"><summary>Återställ från en säkerhetskopia</summary><div id="obs-bk-list" class="small muted">Läser …</div></details>`
+        : `<p class="warn-text small">Koppla valvet ovan (eller tryck <b>Tillåt igen</b>) så börjar appen säkerhetskopiera.</p>`}
+    </section>`;
+  }
+  async function fillBackupList(body) {
+    const el = body.querySelector('#obs-bk-list');
+    if (!el) return;
+    const { esc } = B();
+    try {
+      const list = await listBackups();
+      el.innerHTML = list.length ? `<p>Välj en kopia. Det som finns nu sparas först som en egen kopia, så att du kan ångra.</p><table class="tbl bk-table"><tbody>${list.map(f => `<tr><td>${esc(whenOf(f))}${f.pre ? ' <span class="tag">före återställning</span>' : ''}</td><td class="muted">${esc(f.name)}</td><td class="muted">${Math.max(1, Math.round(f.size / 1024))} kB</td><td><button class="btn small-btn" data-obsrestore="${esc(f.name)}">Återställ</button></td></tr>`).join('')}</tbody></table>`
+        : '<p>Inga säkerhetskopior ännu.</p>';
+    } catch (e) { el.textContent = 'Kunde inte läsa mappen: ' + (e.message || e); }
   }
 
   // ---------- UI: fliken 📓 Obsidian i elevloggen ----------
@@ -422,7 +549,8 @@
         <p class="small muted">En fil per elev, t.ex. <code>${esc(o.folder)}/Anna Andersson – logg.md</code>, med egenskaper för Bases (<code>typ: elevlogg</code>, antal, senaste händelse, relation …) och loggen månad för månad. Lägg <code>![[Anna Andersson – logg]]</code> i elevens egen fil för att se loggen där.</p>
       </section>`;
     }
-    body.innerHTML = html;
+    body.innerHTML = html + backupCard();
+    fillBackupList(body);
   }
   async function onClick(e) {
     const t = e.target;
@@ -437,6 +565,7 @@
         if (act === 'disconnect') { if (confirm('Koppla från valvet? Kopplingarna mellan filer och elever finns kvar.')) await disconnect(); }
         if (act === 'scan') await doScan();
         if (act === 'writeall') { const n = await flush(true); toast(`${n || 0} loggfiler skrivna.`); }
+        if (act === 'backupnow') { const f = await writeBackup(); toast(f ? `Säkerhetskopian är sparad i ${backupStatus().folder}.` : 'Kunde inte spara säkerhetskopian.'); rerender(); }
         if (act === 'savelinks') {
           let n = 0;
           document.querySelectorAll('[data-obspick]').forEach(sel => {
@@ -458,6 +587,8 @@
       else if (r) toast(`${r.k.name}: ${r.linked} kopplade till befintliga elever, ${r.added} nya elever${r.left ? `, ${r.left} importerades inte` : ''}.`);
       rerender(); return true;
     }
+    const rs = t.closest('[data-obsrestore]');
+    if (rs) { try { await restoreBackup(rs.dataset.obsrestore); } catch (err) { toast('Kunde inte återställa: ' + (err.message || err)); } return true; }
     const inc = t.closest('[data-obsincl]'); if (inc) { delete (o.excluded || {})[inc.dataset.obsincl]; save(); rerender(); return true; }
     const us = t.closest('[data-obsunskip]'); if (us) { delete o.classMap[us.dataset.obsunskip]; save(); rerender(); return true; }
     const ul = t.closest('[data-obsunlink]'); if (ul) { delete o.links[ul.dataset.obsunlink]; save(); rerender(); return true; }
@@ -505,6 +636,7 @@
   window.Obsidian = {
     init, renderTab, onClick, onChange, fieldsFor, openLink, markDirty, parseFrontmatter,
     linked: id => !!cfg().links[id], status: () => ({ root: !!root, perm, name: root && root.name }),
+    changed, backupStatus, writeBackup, reconnect, listBackups,
     _useHandle: useHandle
   };
   if (window.indexedDB) init();
