@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.5.0';
+  const APP_VERSION = '2.6.0';
   const CHANGELOG = [
+    { v: '2.6.0', date: '2026-12-03', items: [
+      'Elevlogg: nytt val vid tillsägelse – <b>Slutade en stund – men gjorde om det</b>.',
+      '<b>👤 Elev</b> visar en lista utan att du behöver välja: alla elever med anteckningar (eller alla i en vald klass). Fäll ut en elev för att se allt. Välj klass och elev för att bara se en.',
+      '<b>👥 Klass</b> visar på samma sätt alla klasser med anteckningar – fäll ut en klass, eller välj en.',
+      '<b>📅 Tid</b>: välj att se 1, 2 eller 4 veckor åt gången.'
+    ] },
     { v: '2.5.0', date: '2026-12-03', items: [
       'Elevlogg: <b>📶 Trappan</b> – regler som ger förslag när något upprepas, t.ex. "samma beteende 3 gånger på 14 dagar → enskilt samtal". Du ställer in reglerna själv under Inställningar. Förslagen syns i lektionsläget, på elevens sida och på hemskärmen.',
       '<b>✓ Gjort</b> på ett förslag – trappan börjar räkna om, och <b>📈 Effekt</b> på elevens sida visar om det blev färre händelser efteråt. Effekten visas även för planer per elev.',

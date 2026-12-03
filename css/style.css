@@ -872,3 +872,22 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .eff-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 5px 0; border-top: 1px solid #f1ece1; }
 .pair-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; }
 .ctx-top { background: #faf7f0; border-radius: 8px; padding: 8px 10px; margin: 8px 0; display: grid; gap: 4px; }
+/* v2.6 – listor att fälla ut, flera veckor */
+.sum-list { display: grid; gap: 6px; }
+.sum-item { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.sum-item > summary { display: grid; grid-template-columns: minmax(150px, 1.2fr) 110px minmax(120px, 1.5fr) auto; gap: 8px 14px; align-items: center; padding: 8px 12px; cursor: pointer; list-style: none; }
+.sum-item > summary::-webkit-details-marker { display: none; }
+.sum-item > summary::before { content: '▸'; position: absolute; margin-left: -10px; color: var(--muted); }
+.sum-item[open] > summary { border-bottom: 1px solid var(--line); background: #faf7f0; border-radius: 10px 10px 0 0; }
+.sum-item > summary:hover { background: var(--accent-soft); }
+.si-stats .neg, .neg { color: #b0392b; font-weight: 600; }
+.si-stats .pos, .pos { color: var(--ok); font-weight: 600; }
+.si-flags { text-align: right; }
+.si-body { padding: 8px; background: #fbfaf6; border-radius: 0 0 10px 10px; }
+.si-body > section.card { margin: 0 0 8px; }
+.tag.rel-tag { background: #e6eefb; color: #2d5a9a; }
+.bar.resp-again { --bc: #e0b44c; }
+.wk-title { margin-top: 14px; }
+.week-grid.compact .wg-day { min-height: 60px; }
+@media (max-width: 760px) { .sum-item > summary { grid-template-columns: 1fr auto; } .si-top, .si-flags { grid-column: 1 / -1; text-align: left; } }
+.rel-card .row input.grow, .row input.grow { flex: 1; min-width: 180px; }

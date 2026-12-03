@@ -118,7 +118,7 @@
     ['any', 8, 30, 'Kontakt med hemmet – tillsammans med mentorn']
   ];
   const REL_LEVELS = [[1, 'Svag'], [2, 'Osäker'], [3, 'Bra'], [4, 'Mycket bra']];
-  const RESPONSES = [['', 'Ingen tillsägelse'], ['direct', 'Rättade sig direkt'], ['after', 'Rättade sig efter flera'], ['not', 'Rättade sig inte']];
+  const RESPONSES = [['', 'Ingen tillsägelse'], ['direct', 'Rättade sig direkt'], ['again', 'Slutade en stund – men gjorde om det'], ['after', 'Rättade sig efter flera'], ['not', 'Rättade sig inte']];
   const RESP_LABEL = Object.fromEntries(RESPONSES);
 
   // ---------- Hjälpfunktioner ----------
@@ -303,15 +303,11 @@
   }
 
   // ----- Elev -----
-  function renderStudent(body) {
-    const { esc, klass } = B();
-    const k = klass(st.classId);
-    if (!k) { body.innerHTML = '<section class="card"><p>Ingen klass.</p></section>'; return; }
-    const students = k.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'sv'));
-    if (!students.some(s => s.id === st.studentId)) st.studentId = (students[0] || {}).id;
-    const s = students.find(x => x.id === st.studentId);
+  // Allt om en elev (används både för en vald elev och utfällt i listan)
+  function studentDetail(s, k) {
+    const { esc } = B();
     const idx = studentIndex();
-    const all = s ? entries.filter(e => e.studentId === s.id || (e.others || []).includes(s.id)) : [];
+    const all = entries.filter(e => e.studentId === s.id || (e.others || []).includes(s.id));
     const list = filtered(all).filter(e => e.date >= periodStart()).sort((a, b) => (b.ts + (b.created || '')).localeCompare(a.ts + (a.created || '')));
     const own = list.filter(e => e.studentId === s.id);
     const nNeg = own.filter(e => e.kind === 'neg').length, nPos = own.filter(e => e.kind === 'pos').length;
@@ -319,22 +315,17 @@
     own.forEach(e => { const key = labelOf(e) + '|' + e.kind; byBeh.set(key, (byBeh.get(key) || 0) + 1); });
     const behRows = [...byBeh.entries()].sort((a, b) => b[1] - a[1]);
     const maxB = Math.max(1, ...behRows.map(x => x[1]));
-    const resp = { direct: 0, after: 0, not: 0 };
+    const RK = ['direct', 'again', 'after', 'not'];
+    const resp = Object.fromEntries(RK.map(r => [r, 0]));
     own.forEach(e => { if (resp[e.response] != null) resp[e.response]++; });
-    const respTot = resp.direct + resp.after + resp.not;
+    const respTot = RK.reduce((a, r) => a + resp[r], 0);
     const withWho = new Map();
     list.forEach(e => [e.studentId, ...(e.others || [])].forEach(id => { if (id !== s.id) withWho.set(id, (withWho.get(id) || 0) + 1); }));
     const who = [...withWho.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
     const wd = [0, 0, 0, 0, 0];
     own.filter(e => e.kind === 'neg').forEach(e => { const i = wdIdx(e.date); if (i < 5) wd[i]++; });
-    body.innerHTML = `<section class="card">
-      <div class="row wrap gap">${classSelect()}
-        <label class="field">Elev <select data-elstudent>${students.map(x => `<option value="${x.id}" ${x.id === st.studentId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-        ${s ? `<button class="btn primary" data-ellog="${s.id}">+ Ny händelse</button>` : ''}</div>
-      ${filterBar(true)}
-    </section>
-    ${s ? `<section class="card">
-      <h2 class="h">${esc(s.name)} <span class="muted small">${esc(k.name)}</span></h2>
+    return `<section class="card">
+      <div class="row between wrap"><h2 class="h">${esc(s.name)} <span class="muted small">${esc(k.name)}${s.fullName && s.fullName !== s.name ? ' · ' + esc(s.fullName) : ''}</span></h2><button class="btn primary small-btn" data-ellog="${s.id}">+ Ny händelse</button></div>
       <div class="el-stats">
         <div class="el-stat neg"><b>${nNeg}</b><span>negativa</span></div>
         <div class="el-stat pos"><b>${nPos}</b><span>positiva</span></div>
@@ -343,7 +334,7 @@
       </div>
       <div class="el-cols">
         <div><h3 class="h3">Vad har hänt</h3>${behRows.length ? behRows.map(([key, n]) => { const [lab, kind] = key.split('|'); return `<div class="bar-row"><span>${esc(lab)}</span><span class="bar ${kind}" style="--w:${Math.round(100 * n / maxB)}%"></span><b>${n}</b></div>`; }).join('') : '<p class="muted small">Inget under perioden.</p>'}</div>
-        <div><h3 class="h3">Vid tillsägelse</h3>${respTot ? ['direct', 'after', 'not'].map(r => `<div class="bar-row"><span>${RESP_LABEL[r]}</span><span class="bar resp-${r}" style="--w:${Math.round(100 * resp[r] / respTot)}%"></span><b>${resp[r]}</b></div>`).join('') : '<p class="muted small">Inga tillsägelser antecknade.</p>'}
+        <div><h3 class="h3">Vid tillsägelse</h3>${respTot ? RK.map(r => `<div class="bar-row"><span>${RESP_LABEL[r]}</span><span class="bar resp-${r}" style="--w:${Math.round(100 * resp[r] / respTot)}%"></span><b>${resp[r]}</b></div>`).join('') : '<p class="muted small">Inga tillsägelser antecknade.</p>'}
           <h3 class="h3">Oftast tillsammans med</h3>${who.length ? who.map(([id, n]) => `<div class="small">${esc(idx.get(id) ? idx.get(id).s.name : '?')} <span class="muted">(${n})</span></div>`).join('') : '<p class="muted small">–</p>'}
           <h3 class="h3">Negativa per veckodag</h3><div class="wd-row">${wd.map((n, i) => `<span class="wd ${n ? 'has' : ''}" title="${WD[i]}">${WD[i].slice(0, 2)}<b>${n}</b></span>`).join('')}</div></div>
       </div>
@@ -355,14 +346,99 @@
     ${effectCard(s)}
     <section class="card"><h3 class="h3">Tidslinje (${list.length})</h3>
       ${list.length ? `<div class="elog-list">${list.map(e => entryHTML(e, { idx, forStudent: s.id, hideName: true })).join('')}</div>` : '<p class="muted small">Inga händelser under perioden.</p>'}
-    </section>` : ''}`;
+    </section>`;
+  }
+  // Kort sammanfattning av en elev (rad i listan)
+  function studentSummary(s) {
+    const from = periodStart();
+    const ev = filtered(entries.filter(e => e.studentId === s.id || (e.others || []).includes(s.id))).filter(e => e.date >= from);
+    const own = ev.filter(e => e.studentId === s.id);
+    const neg = own.filter(e => e.kind === 'neg').length, pos = own.filter(e => e.kind === 'pos').length;
+    const last = ev.map(e => e.date).sort().pop();
+    const cnt = new Map(); own.filter(e => e.kind === 'neg').forEach(e => cnt.set(labelOf(e), (cnt.get(labelOf(e)) || 0) + 1));
+    const top = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+    return { neg, pos, inv: ev.length - own.length, last, top: top && top[0], ladder: ladderFor(s.id).length, rel: relNeeds(s.id).length, total: ev.length };
+  }
+  // Elevfliken: välj klass och elev – eller se en lista att fälla ut
+  function renderStudent(body) {
+    const { S, esc, klass } = B();
+    if (st.elevClass === undefined) st.elevClass = 'all';
+    const k = st.elevClass !== 'all' ? klass(st.elevClass) : null;
+    if (!k) st.elevClass = 'all';
+    const students = k ? k.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'sv')) : [];
+    if (st.studentId && !(k && students.some(x => x.id === st.studentId))) st.studentId = null;
+    const s = st.studentId ? students.find(x => x.id === st.studentId) : null;
+    let main = '';
+    if (s) main = studentDetail(s, k);
+    else {
+      const pool = k ? k.students.map(x => ({ s: x, k })) : S.classes.flatMap(kk => kk.students.map(x => ({ s: x, k: kk })));
+      const rows = pool.map(x => ({ ...x, sum: studentSummary(x.s) }))
+        .filter(x => k || x.sum.total || x.sum.ladder || x.sum.rel)
+        .sort((a, b) => (b.sum.ladder - a.sum.ladder) || (b.sum.neg - a.sum.neg) || (b.sum.pos - a.sum.pos) || a.s.name.localeCompare(b.s.name, 'sv'));
+      main = `<section class="card"><h2 class="h">${k ? esc(k.name) : 'Elever med anteckningar'} <span class="muted small">${rows.length} ${rows.length === 1 ? 'elev' : 'elever'} · ${PERIODS.find(x => x[0] === st.period)[1].toLowerCase()}</span></h2>
+        <p class="small muted">Fäll ut en elev för att se allt. Välj klass och elev ovan för att bara se en.</p>
+        ${rows.length ? `<div class="sum-list">${rows.map(x => `<details class="sum-item" data-elstud="${x.s.id}"><summary>
+            <span class="si-name"><b>${esc(x.s.name)}</b>${k ? '' : ` <span class="muted small">${esc(x.k.name)}</span>`}</span>
+            <span class="si-stats"><span class="neg">−${x.sum.neg}</span> <span class="pos">+${x.sum.pos}</span>${x.sum.inv ? ` <span class="muted small">inblandad ${x.sum.inv}</span>` : ''}</span>
+            <span class="small muted si-top">${x.sum.top ? esc(x.sum.top) : ''}</span>
+            <span class="small si-flags">${x.sum.ladder ? '<span class="tag warn-tag">📶 trappan</span>' : ''}${x.sum.rel ? ' <span class="tag rel-tag">🤝</span>' : ''}${x.sum.last ? ` <span class="muted">senast ${esc(shortDay(x.sum.last))}</span>` : ''}</span>
+          </summary><div class="si-body"></div></details>`).join('')}</div>` : '<p class="muted">Inga elever med anteckningar under perioden.</p>'}
+      </section>`;
+    }
+    body.innerHTML = `<section class="card">
+      <div class="row wrap gap">
+        <label class="field">Klass <select data-elevelclass><option value="all">Alla klasser</option>${S.classes.map(x => `<option value="${x.id}" ${k && x.id === k.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+        ${k ? `<label class="field">Elev <select data-elstudent><option value="">Alla elever</option>${students.map(x => `<option value="${x.id}" ${x.id === st.studentId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+      </div>
+      ${filterBar(true)}
+    </section>${main}`;
+    // Fäll ut: rita elevens detaljer först när den öppnas
+    body.querySelectorAll('details[data-elstud]').forEach(d => d.addEventListener('toggle', () => {
+      if (!d.open || d.dataset.filled) return;
+      const x = studentIndex().get(d.dataset.elstud);
+      if (!x) return;
+      d.querySelector('.si-body').innerHTML = studentDetail(x.s, x.k);
+      d.dataset.filled = '1';
+      fillObsidian(d);
+    }));
   }
 
   // ----- Klass -----
   function renderClass(body) {
-    const { esc, klass } = B();
-    const k = klass(st.classId);
-    if (!k) { body.innerHTML = '<section class="card"><p>Ingen klass.</p></section>'; return; }
+    const { S, esc, klass } = B();
+    if (st.klassSel === undefined) st.klassSel = 'all';
+    const k = st.klassSel !== 'all' ? klass(st.klassSel) : null;
+    if (!k) st.klassSel = 'all';
+    const top = `<section class="card"><div class="row wrap gap"><label class="field">Klass <select data-elklass><option value="all">Alla klasser</option>${S.classes.map(x => `<option value="${x.id}" ${k && x.id === k.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>${filterBar(true)}</section>`;
+    if (k) { body.innerHTML = top + classDetail(k); return; }
+    const from = periodStart();
+    const rows = S.classes.map(kk => {
+      const ids = new Set(kk.students.map(x => x.id));
+      const list = filtered(entries.filter(e => (e.classId === kk.id || ids.has(e.studentId)) && e.date >= from));
+      const nStud = new Set(list.map(e => e.studentId)).size;
+      const cnt = new Map(); list.filter(e => e.kind === 'neg').forEach(e => cnt.set(labelOf(e), (cnt.get(labelOf(e)) || 0) + 1));
+      const t = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+      const lad = ladderAll().filter(x => ids.has(x.sid)).length;
+      return { kk, list, nStud, top: t && t[0], lad, neg: list.filter(e => e.kind === 'neg').length, pos: list.filter(e => e.kind === 'pos').length };
+    }).filter(r => r.list.length || r.lad);
+    body.innerHTML = top + `<section class="card"><h2 class="h">Klasser med anteckningar <span class="muted small">${PERIODS.find(x => x[0] === st.period)[1].toLowerCase()}</span></h2>
+      <p class="small muted">Fäll ut en klass för att se vad som utmärker sig. Välj en klass ovan för att bara se den.</p>
+      ${rows.length ? `<div class="sum-list">${rows.map(r => `<details class="sum-item" data-elkl="${r.kk.id}"><summary>
+          <span class="si-name"><b>${esc(r.kk.name)}</b></span>
+          <span class="si-stats"><span class="neg">−${r.neg}</span> <span class="pos">+${r.pos}</span></span>
+          <span class="small muted si-top">${r.nStud} ${r.nStud === 1 ? 'elev' : 'elever'}${r.top ? ' · oftast ' + esc(r.top.toLowerCase()) : ''}</span>
+          <span class="small si-flags">${r.lad ? `<span class="tag warn-tag">📶 ${r.lad}</span>` : ''}</span>
+        </summary><div class="si-body"></div></details>`).join('')}</div>` : '<p class="muted">Inga anteckningar under perioden.</p>'}
+    </section>`;
+    body.querySelectorAll('details[data-elkl]').forEach(d => d.addEventListener('toggle', () => {
+      if (!d.open || d.dataset.filled) return;
+      d.querySelector('.si-body').innerHTML = classDetail(klass(d.dataset.elkl));
+      d.dataset.filled = '1';
+    }));
+  }
+  // Allt om en klass
+  function classDetail(k) {
+    const { esc } = B();
     const ids = new Set(k.students.map(s => s.id));
     const from = periodStart();
     const list = filtered(entries.filter(e => (e.classId === k.id || ids.has(e.studentId)) && e.date >= from));
@@ -381,8 +457,7 @@
     for (let i = 7; i >= 0; i--) { const mon = addDays(mondayOf(today()), -7 * i); weeks.push({ mon, w: isoWeek(mon), neg: 0, pos: 0 }); }
     filtered(entries.filter(e => e.classId === k.id || ids.has(e.studentId))).forEach(e => { const w = weeks.find(x => e.date >= x.mon && e.date < addDays(x.mon, 7)); if (w) w[e.kind]++; });
     const maxW = Math.max(1, ...weeks.map(w => w.neg + w.pos));
-    body.innerHTML = `<section class="card"><div class="row wrap gap">${classSelect()}</div>${filterBar(true)}</section>
-    <section class="card">
+    return `<section class="card">
       <h2 class="h">${esc(k.name)} <span class="muted small">${PERIODS.find(x => x[0] === st.period)[1].toLowerCase()}</span></h2>
       <div class="el-stats"><div class="el-stat neg"><b>${neg.length}</b><span>negativa</span></div><div class="el-stat pos"><b>${pos.length}</b><span>positiva</span></div>
         <div class="el-stat"><b>${k.students.length - none.length}</b><span>elever med anteckningar</span></div></div>
@@ -412,27 +487,38 @@
   function renderTime(body) {
     const { esc } = B();
     const idx = studentIndex();
-    const mon = addDays(mondayOf(today()), 7 * st.weekOff);
-    const days = [0, 1, 2, 3, 4].map(i => addDays(mon, i));
-    const list = filtered(entries.filter(e => e.date >= mon && e.date < addDays(mon, 7)));
+    const nW = st.nWeeks || 1;
+    const mon0 = addDays(mondayOf(today()), 7 * st.weekOff);
+    const end = addDays(mon0, 7 * nW);
+    const list = filtered(entries.filter(e => e.date >= mon0 && e.date < end));
     const kName = id => (B().klass(id) || {}).name || '?';
-    if (!st.day || st.day < mon || st.day >= addDays(mon, 7)) st.day = null;
+    if (!st.day || st.day < mon0 || st.day >= end) st.day = null;
     const lessonsOf = d => {
       const m = new Map();
       list.filter(e => e.date === d).forEach(e => { const key = e.classId + '|' + (e.subject || ''); if (!m.has(key)) m.set(key, { classId: e.classId, subject: e.subject, items: [] }); m.get(key).items.push(e); });
       return [...m.values()].map(x => ({ ...x, from: x.items.map(e => hm(e.ts)).sort()[0] })).sort((a, b) => a.from.localeCompare(b.from));
     };
     const dayList = st.day ? list.filter(e => e.date === st.day).sort((a, b) => (a.ts + (a.created || '')).localeCompare(b.ts + (b.created || ''))) : [];
-    body.innerHTML = `<section class="card">
-      <div class="row between wrap"><div class="row gap"><button class="btn" data-elweek="-1">◀</button><h2 class="h">Vecka ${isoWeek(mon)}</h2><button class="btn" data-elweek="1">▶</button>${st.weekOff ? '<button class="btn ghost" data-elweek="0">Den här veckan</button>' : ''}</div>
-        <span class="muted small">${esc(shortDay(mon))} – ${esc(shortDay(addDays(mon, 4)))}</span></div>
-      ${filterBar(false)}
-      <div class="week-grid">${days.map(d => {
+    const weekGrid = mon => {
+      const days = [0, 1, 2, 3, 4].map(i => addDays(mon, i));
+      const wl = list.filter(e => e.date >= mon && e.date < addDays(mon, 7));
+      const n = wl.filter(e => e.kind === 'neg').length, p = wl.filter(e => e.kind === 'pos').length;
+      return `${nW > 1 ? `<h3 class="h3 wk-title">Vecka ${isoWeek(mon)} <span class="small muted">${esc(shortDay(mon))} – ${esc(shortDay(addDays(mon, 4)))} · <span class="neg">−${n}</span> <span class="pos">+${p}</span></span></h3>` : ''}
+        <div class="week-grid ${nW > 1 ? 'compact' : ''}">${days.map(d => {
         const ls = lessonsOf(d);
         return `<div class="wg-day ${d === today() ? 'today' : ''} ${d === st.day ? 'sel' : ''}"><button class="wg-head" data-elday="${d}">${esc(WD[wdIdx(d)])} <span class="muted">${new Date(d + 'T12:00').getDate()}/${new Date(d + 'T12:00').getMonth() + 1}</span></button>
-          ${ls.map(l => { const n = l.items.filter(e => e.kind === 'neg').length, p = l.items.filter(e => e.kind === 'pos').length; return `<button class="wg-lesson" data-elday="${d}"><b>${esc(kName(l.classId))}</b> <span class="small muted">${esc(l.subject || '')} ${l.from}</span><span class="elb">${p ? `<i class="p">+${p}</i>` : ''}${n ? `<i class="n">−${n}</i>` : ''}</span></button>`; }).join('') || '<span class="small muted">–</span>'}
+          ${ls.map(l => { const n2 = l.items.filter(e => e.kind === 'neg').length, p2 = l.items.filter(e => e.kind === 'pos').length; return `<button class="wg-lesson" data-elday="${d}"><b>${esc(kName(l.classId))}</b> <span class="small muted">${esc(l.subject || '')} ${l.from}</span><span class="elb">${p2 ? `<i class="p">+${p2}</i>` : ''}${n2 ? `<i class="n">−${n2}</i>` : ''}</span></button>`; }).join('') || '<span class="small muted">–</span>'}
         </div>`;
-      }).join('')}</div>
+      }).join('')}</div>`;
+    };
+    const weeks = []; for (let i = 0; i < nW; i++) weeks.push(addDays(mon0, 7 * i));
+    const title = nW === 1 ? `Vecka ${isoWeek(mon0)}` : `Vecka ${isoWeek(mon0)}–${isoWeek(addDays(end, -7))}`;
+    body.innerHTML = `<section class="card">
+      <div class="row between wrap"><div class="row gap"><button class="btn" data-elweek="-1" title="Bakåt">◀</button><h2 class="h">${title}</h2><button class="btn" data-elweek="1" title="Framåt">▶</button>${st.weekOff ? '<button class="btn ghost" data-elweek="0">Nu</button>' : ''}</div>
+        <div class="seg sm">${[[1, '1 vecka'], [2, '2 veckor'], [4, '4 veckor']].map(([v2, l]) => `<button class="${nW === v2 ? 'on' : ''}" data-elnweeks="${v2}">${l}</button>`).join('')}</div></div>
+      <p class="muted small">${esc(shortDay(mon0))} – ${esc(shortDay(addDays(end, -3)))} · <span class="neg">−${list.filter(e => e.kind === 'neg').length}</span> <span class="pos">+${list.filter(e => e.kind === 'pos').length}</span></p>
+      ${filterBar(false)}
+      ${weeks.map(weekGrid).join('')}
       <p class="small muted">Klicka på en dag för att se allt som hände då.</p>
     </section>
     ${st.day ? `<section class="card"><h3 class="h3">${esc(longDay(st.day))} (${dayList.length})</h3>
@@ -705,7 +791,7 @@
       <p class="small muted">Hur bedömer du relationen med ${esc(s.name)} just nu? ${p.levelDate ? `Senast bedömd ${esc(shortDay(p.levelDate))}.` : 'Inte bedömd ännu.'}${hist.length > 1 ? ` Tidigare: ${hist.slice(-5, -1).map(h => `${REL_LEVELS[h.level - 1][1].toLowerCase()} (${shortDay(h.date)})`).join(', ')}.` : ''}</p>
       ${needs.length ? `<div class="rel-sug">💡 <b>Förslag: bygg relation med ${esc(s.name)}</b> – ${needs.map(esc).join('; ')}.<div class="small">${actionsFor('', 'relation').slice(0, 3).map(a => '• ' + esc(a.text)).join('<br>')}</div></div>` : ''}
       <label class="field">Intressen och sånt att prata om <textarea data-elinterests="${s.id}" rows="2" placeholder="t.ex. spelar fotboll i …, gillar Minecraft, har en hund">${esc(p.interests || '')}</textarea></label>
-      <div class="row gap"><input id="el-relins" class="grow" placeholder="Relationsinsats – t.ex. pratade om matchen på rasten"><button class="btn" data-elrelins="${s.id}">+ Spara insats</button></div>
+      <div class="row gap"><input data-elrelinsin="${s.id}" class="grow" placeholder="Relationsinsats – t.ex. pratade om matchen på rasten"><button class="btn" data-elrelins="${s.id}">+ Spara insats</button></div>
       ${ins.length ? `<div class="small rel-ins">${ins.slice(0, 6).map(e => `<div>${esc(shortDay(e.date))}: ${esc(e.note)} <button class="xbtn" data-eldel="${e.id}" title="Ta bort">×</button></div>`).join('')}</div>` : ''}
     </section>`;
   }
@@ -718,7 +804,7 @@
     return `<section class="card"><h3 class="h3">📋 Planer för ${esc(s.name)}</h3>
       <p class="small muted">Vad du gör när ${esc(s.name)} visar ett visst beteende. Planen visas direkt när du antecknar just det beteendet för ${esc(s.name)}.</p>
       ${plans.map(([bid, txt]) => `<div class="plan-item"><div class="row between"><b class="small">${esc((behaviorOf(bid) || {}).label || '?')}</b><button class="btn small-btn ghost" data-elcopyplan data-label="${esc((behaviorOf(bid) || {}).label || '')}" title="Kopiera planen – t.ex. till fältet åtgärder i Obsidian">📋 Kopiera</button></div><textarea data-elplan="${s.id}" data-beh="${bid}" rows="2">${esc(txt)}</textarea></div>`).join('')}
-      <div class="row gap"><select id="el-planbeh">${negBeh.filter(b => !(p.plans || {})[b.id]).map(b => `<option value="${b.id}">${esc(b.label)}</option>`).join('')}</select><button class="btn small-btn" data-elplanadd="${s.id}">+ Ny plan</button></div>
+      <div class="row gap"><select data-elplanbeh="${s.id}">${negBeh.filter(b => !(p.plans || {})[b.id]).map(b => `<option value="${b.id}">${esc(b.label)}</option>`).join('')}</select><button class="btn small-btn" data-elplanadd="${s.id}">+ Ny plan</button></div>
     </section>`;
   }
   function renderRelations(body) {
@@ -841,7 +927,7 @@
     }
     const ri = t.closest('[data-elrelins]');
     if (ri) {
-      const v = ($('#el-relins').value || '').trim();
+      const v = ((document.querySelector(`[data-elrelinsin="${ri.dataset.elrelins}"]`) || {}).value || '').trim();
       if (!v) { toast('Skriv vad du gjorde.'); return true; }
       const info = studentIndex().get(ri.dataset.elrelins);
       const now = new Date();
@@ -864,12 +950,13 @@
     if (t.closest('[data-elladdadd]')) { cfg().ladder.push({ id: B().uid(), type: 'same', count: 3, days: 14, suggestion: 'Nytt förslag' }); B().save(); B().render(); return true; }
     const lrd = t.closest('[data-elladdel]'); if (lrd) { const L = cfg(); L.ladder = L.ladder.filter(r => r.id !== lrd.dataset.elladdel); B().save(); B().render(); return true; }
     const pa = t.closest('[data-elplanadd]');
-    if (pa) { const bid = ($('#el-planbeh') || {}).value; if (!bid) return true; const p0 = profile(pa.dataset.elplanadd) || {}; saveProfile(pa.dataset.elplanadd, { plans: Object.assign({}, p0.plans, { [bid]: '1. ' }), planDates: Object.assign({}, p0.planDates, { [bid]: nowTs() }) }); B().render(); return true; }
+    if (pa) { const bid = (document.querySelector(`[data-elplanbeh="${pa.dataset.elplanadd}"]`) || {}).value; if (!bid) return true; const p0 = profile(pa.dataset.elplanadd) || {}; saveProfile(pa.dataset.elplanadd, { plans: Object.assign({}, p0.plans, { [bid]: '1. ' }), planDates: Object.assign({}, p0.planDates, { [bid]: nowTs() }) }); B().render(); return true; }
     const aa = t.closest('[data-elactadd]');
     if (aa) { const inp = aa.parentElement.querySelector('[data-elactnew]'); const v = (inp.value || '').trim(); if (!v) return true; cfg().actions.push({ id: B().uid(), behaviorId: aa.dataset.beh, type: aa.dataset.elactadd, text: v }); B().save(); B().render(); return true; }
     const ad = t.closest('[data-elactdel]'); if (ad) { const L = cfg(); L.actions = L.actions.filter(a => a.id !== ad.dataset.elactdel); B().save(); B().render(); return true; }
-    const go = t.closest('[data-elgo]'); if (go) { st.studentId = go.dataset.elgo; st.view = 'elev'; B().render(); return true; }
-    const wk = t.closest('[data-elweek]'); if (wk) { const n = +wk.dataset.elweek; st.weekOff = n === 0 ? 0 : st.weekOff + n; st.day = null; B().render(); return true; }
+    const go = t.closest('[data-elgo]'); if (go) { const x = studentIndex().get(go.dataset.elgo); st.studentId = go.dataset.elgo; st.elevClass = x ? x.k.id : 'all'; st.view = 'elev'; B().render(); window.scrollTo(0, 0); return true; }
+    const wk = t.closest('[data-elweek]'); if (wk) { const n = +wk.dataset.elweek; st.weekOff = n === 0 ? 0 : st.weekOff + n * (st.nWeeks || 1); st.day = null; B().render(); return true; }
+    const nw = t.closest('[data-elnweeks]'); if (nw) { const n = +nw.dataset.elnweeks; if (n > 1 && (st.nWeeks || 1) === 1) st.weekOff -= n - 1; st.nWeeks = n; B().render(); return true; }
     const dy = t.closest('[data-elday]'); if (dy) { st.day = st.day === dy.dataset.elday ? null : dy.dataset.elday; B().render(); return true; }
     const ba = t.closest('[data-elbehadd]'); if (ba) { cfg().behaviors.push({ id: B().uid(), kind: ba.dataset.elbehadd, label: 'Nytt beteende', subject: '' }); B().save(); B().render(); return true; }
     if (t.closest('[data-elctxadd]')) { cfg().contexts.push({ id: B().uid(), label: 'Ny situation' }); B().save(); B().render(); return true; }
@@ -888,7 +975,9 @@
     if (t.matches('[data-elclass]')) { st.classId = t.value; st.subject = L.classSubject[t.value] || st.subject; st.studentId = null; B().render(); return true; }
     if (t.matches('[data-elsubject]')) { st.subject = t.value; L.classSubject[st.classId] = t.value; B().save(); B().render(); return true; }
     if (t.matches('[data-elsource]')) { L.classSource[st.classId] = t.value; B().save(); B().render(); return true; }
-    if (t.matches('[data-elstudent]')) { st.studentId = t.value; B().render(); return true; }
+    if (t.matches('[data-elstudent]')) { st.studentId = t.value || null; B().render(); return true; }
+    if (t.matches('[data-elevelclass]')) { st.elevClass = t.value; st.studentId = null; B().render(); return true; }
+    if (t.matches('[data-elklass]')) { st.klassSel = t.value; B().render(); return true; }
     if (t.matches('[data-elperiod]')) { st.period = t.value; B().render(); return true; }
     if (t.matches('[data-elkind]')) { st.kind = t.value; B().render(); return true; }
     if (t.matches('[data-elsubj]')) { st.subj = t.value; B().render(); return true; }
@@ -951,7 +1040,9 @@
 
   // Kort med fält från elevens Obsidian-fil (läses när sidan visas)
   function fillObsidian(v) {
-    const slot = v.querySelector('[data-obsstudent]');
+    v.querySelectorAll('[data-obsstudent]').forEach(slot => fillObsSlot(slot));
+  }
+  function fillObsSlot(slot) {
     if (!slot || !window.Obsidian) return;
     const { esc } = B();
     const sid = slot.dataset.obsstudent;
