@@ -858,3 +858,8 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .oc-arrow { color: var(--muted); }
 .obs-studs { margin-top: 6px; }
 .gsets { margin-top: 6px; }
+.fullname { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.obs-table tr.ok td { background: #f6fbf6; }
+.obs-table tr.unsure td { background: #fff8e6; }
+.obs-table tr.warn td { background: #fbeae6; }
+.obs-table td:first-child { width: 36px; text-align: center; }

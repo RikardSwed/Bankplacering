@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.4.0';
   const CHANGELOG = [
+    { v: '2.4.0', date: '2026-12-03', items: [
+      'Obsidian: <b>förhandsgranska</b> varje klass innan import – se vilken elev i appen varje fil kopplas till (förslag utifrån namn, även när Obsidian har för- och efternamn), vilka som blir nya, och ändra.',
+      'Obsidian: <b>bocka ur filer</b> som inte är elever (t.ex. anteckningsfiler för klassen) eller elever som inte ska med. Inget ändras förrän du trycker Importera.',
+      '<b>För- och efternamn</b>: hela namnet från Obsidian sparas på eleven, men appen visar bara förnamnet – med efternamnets första bokstav om två i klassen har samma förnamn (t.ex. "Alva B" och "Alva E"). Hela namnet syns i klasslistan.'
+    ] },
     { v: '2.3.0', date: '2026-12-03', items: [
       'Obsidian: elevfilerna visas nu <b>klass för klass</b>. Välj vilken klass i appen varje Obsidian-klass hör till, skapa en ny klass, eller <b>hoppa över</b> gamla klasser. <b>Importera klassen</b> kopplar alla elever på en gång och lägger till de som saknas.',
       'Obsidian: "+ Lägg till som ny elev" och "Använd Obsidian-namnen för alla".',
@@ -666,7 +671,7 @@
       const ans = s.answer && ui.showAnswers !== false
         ? `<div class="ans" title="Eleven skrev (${esc(s.answer.date || '')}): ${esc(s.answer.text)}">💬 ${esc(s.answer.text.length > 70 ? s.answer.text.slice(0, 68) + '…' : s.answer.text)}</div>` : '';
       return `<tr class="${s.review ? 'review' : ''}">
-        <td><input class="sname" value="${esc(s.name)}" data-sname="${s.id}" aria-label="Namn">${ans}</td>
+        <td><input class="sname" value="${esc(s.name)}" data-sname="${s.id}" aria-label="Namn">${s.fullName && s.fullName !== s.name ? `<div class="fullname" title="Hela namnet (från Obsidian)">${esc(s.fullName)}</div>` : ''}${ans}</td>
         <td><div class="seg">${[['', '–'], ['k', 'Kille'], ['t', 'Tjej']].map(([g, l]) =>
           `<button class="${(s.gender || '') === g ? 'on' : ''} ${g ? 'g-' + g : ''}" data-gender="${g}" data-sid="${s.id}">${l}</button>`).join('')}</div></td>
         <td><button class="chipbox" data-edit-wishes="${s.id}">${(wch + generalChips(s)) ? `${wch}${generalChips(s)}${Lottning.wishStrictOf(s) ? '<span class="tag strict">strikt</span>' : ''}` : '<span class="add">+ Önska</span>'}</button></td>
@@ -1535,6 +1540,7 @@ Saga, t, med: Alva; en tjej</pre>
       if (nv && nv !== s.name) {
         const old = s.name;
         s.name = nv;
+        s.autoName = false; // namnet är satt för hand
         // Allt annat (önskemål, placeringar, grupprum) pekar på eleven, inte namnet – så det följer med.
         S.results.forEach(r => { if (r.classId === k.id && r.names && r.names[s.id]) r.names[s.id] = nv; });
         const ok = window.Import.nameKey(old), nk = window.Import.nameKey(nv);
