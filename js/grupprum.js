@@ -40,6 +40,10 @@ window.Grupprum = (() => {
     return r && room(r.roomId) ? { roomId: r.roomId, assignment: r.assignment, absent: r.absent || [], name: r.name } : null;
   }
 
+  const snapshot = c => JSON.parse(JSON.stringify({ sourceId: c.sourceId || '', roomId: c.roomId, groups: c.groups || [], absent: c.absent || [], unavailable: c.unavailable || [], caps: c.caps || {} }));
+  // Sparade gruppuppsättningar (namngivna)
+  function groupSets(classId) { const { S } = B(); S.gr.groupSets = S.gr.groupSets || []; return S.gr.groupSets.filter(g => g.classId === classId); }
+
   function cur() {
     const { S, klass, room } = B();
     if (!S.gr.cur) S.gr.cur = {};
@@ -729,6 +733,10 @@ window.Grupprum = (() => {
           ${lastEntry ? '<button class="btn" data-gaction="last-groups">Samma grupper som förra gången</button>' : ''}
           ${c.groups.length ? '<button class="btn ghost danger" data-gaction="clear-groups">Töm grupper</button>' : ''}
         </div>
+        <div class="row wrap gap gsets">
+          ${c.groups.some(g => g.studentIds.length) ? '<button class="btn" data-gaction="save-groups" title="Spara grupperna med ett namn så att du kan hämta dem igen">💾 Spara grupperna</button>' : ''}
+          ${groupSets(c.classId).length ? `<span class="row gap">Hämta sparade <select id="g-set">${groupSets(c.classId).slice().reverse().map(g => `<option value="${g.id}">${esc(g.name)} (${g.groups.length} gr.)</option>`).join('')}</select><button class="btn" data-gaction="load-groups">Hämta</button><button class="icon danger" data-gaction="del-groups" title="Ta bort den valda uppsättningen">×</button></span>` : ''}
+        </div>
         <p class="hint">Klicka på en grupp för att välja den, och klicka sedan på elever${p ? ' – på kartan eller i listorna –' : ''} för att lägga till eller ta bort dem. Klickar du på en elev utan vald grupp skapas en ny grupp.</p>
         ${p ? `<div class="gmap">${roomGrid(r, { edit: false, seatHTML })}</div>` : ''}
         ${c.groups.length ? `<div class="groups">${cards}</div>` : ''}
@@ -845,6 +853,23 @@ window.Grupprum = (() => {
       if (a === 'random-groups') {
         if (c.groups.some(g => g.studentIds.length) && !confirm('Ersätta grupperna du har nu?')) return true;
         replaceGroups(c, mergeSingles(chunk(shuffle(presentIds(c)), +$('#g-rsize').value))); return done();
+      }
+      if (a === 'save-groups') {
+        const k = B().klass(c.classId);
+        const name = prompt('Namn på gruppuppsättningen:', `Grupper ${k ? k.name : ''} – ${new Date().toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}`);
+        if (!name) return true;
+        S.gr.groupSets = S.gr.groupSets || [];
+        S.gr.groupSets.push({ id: B().uid(), classId: c.classId, name: name.trim(), created: new Date().toISOString(), sourceId: c.sourceId || '', roomId: c.roomId, groups: c.groups.filter(g => g.studentIds.length).map(g => ({ name: g.name, studentIds: [...g.studentIds] })) });
+        done(); toast('Grupperna är sparade. Hämta dem igen under "Hämta sparade".'); return true;
+      }
+      if (a === 'load-groups' || a === 'del-groups') {
+        const id = ($('#g-set') || {}).value;
+        const set = (S.gr.groupSets || []).find(g => g.id === id);
+        if (!set) return true;
+        if (a === 'del-groups') { if (confirm(`Ta bort "${set.name}"?`)) { S.gr.groupSets = S.gr.groupSets.filter(g => g.id !== id); done(); } return true; }
+        c.groups = set.groups.map(g => ({ id: B().uid(), name: g.name, studentIds: [...g.studentIds], loc: null }));
+        c.active = null; c.savedId = null;
+        done(); toast(`"${set.name}" är hämtad.`); return true;
       }
       if (a === 'last-groups') {
         const st = stats(c.classId, null, true), h = st.hist[st.hist.length - 1];
@@ -963,7 +988,15 @@ window.Grupprum = (() => {
     const c = cur();
     if (t.matches('[data-gfield]')) {
       const f = t.dataset.gfield;
-      if (f === 'classId') { Object.assign(c, { classId: t.value, sourceId: '', groups: [], absent: [], active: null }); }
+      if (f === 'classId') {
+        // Varje klass har kvar sina grupper, placering och rum när du byter klass och kommer tillbaka
+        const { S } = B();
+        S.gr.perClass = S.gr.perClass || {};
+        if (c.classId) S.gr.perClass[c.classId] = snapshot(c);
+        const back = S.gr.perClass[t.value];
+        Object.assign(c, { classId: t.value, sourceId: '', groups: [], absent: [], active: null, unavailable: [], caps: {} }, back ? JSON.parse(JSON.stringify(back)) : {});
+        c.savedId = null;
+      }
       if (f === 'sourceId') {
         c.sourceId = t.value;
         const p = sourcePlacement(c);

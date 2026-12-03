@@ -182,6 +182,51 @@
     }).sort((a, b) => (a.linkedId ? 1 : 0) - (b.linkedId ? 1 : 0) || a.f.klass.localeCompare(b.f.klass, 'sv') || a.f.name.localeCompare(b.f.name, 'sv'));
   }
 
+  // ---------- Klassvis: Obsidian-klass → klass i appen ----------
+  const obsKey = f => (f.klass ? window.Import.classKey(f.klass) : '');
+  function obsClasses() {
+    const m = new Map();
+    (scan ? scan.files : []).forEach(f => { const k = obsKey(f); if (!m.has(k)) m.set(k, { key: k, label: f.klass || '(utan klass)', files: [] }); m.get(k).files.push(f); });
+    return [...m.values()].sort((a, b) => a.label.localeCompare(b.label, 'sv', { numeric: true }));
+  }
+  // Vilken klass i appen en Obsidian-klass hör till: ditt val, annars en klass med samma namn
+  function targetOf(key) {
+    const o = cfg(); o.classMap = o.classMap || {};
+    if (o.classMap[key] !== undefined) return o.classMap[key];
+    const I = window.Import;
+    const k = key && B().S.classes.find(x => I.classKey(x.name) === key || I.classKey(x.name).endsWith(key));
+    return k ? k.id : '';
+  }
+  // Importera/synka en hel klass: koppla de som finns, lägg till de som saknas
+  function importClass(key) {
+    const { S, uid, save } = B();
+    const o = cfg(); o.classMap = o.classMap || {};
+    const oc = obsClasses().find(x => x.key === key);
+    if (!oc) return null;
+    let tid = targetOf(key);
+    if (!tid || tid === 'skip') return null;
+    let k;
+    if (tid === 'new') {
+      k = { id: uid(), name: oc.label, maxWishes: 3, students: [] };
+      S.classes.push(k); tid = k.id;
+    } else k = B().klass(tid);
+    if (!k) return null;
+    o.classMap[key] = k.id;
+    const linkedPaths = new Set(Object.values(o.links));
+    let linked = 0, added = 0, unsure = 0;
+    oc.files.forEach(f => {
+      if (linkedPaths.has(f.path)) return;
+      const free = k.students.filter(st => !o.links[st.id]);
+      const m = window.Import.matcher(free, k.aliases || {}).match(f.name);
+      if (m && m.ids && m.ids.length === 1) { o.links[m.ids[0]] = f.path; linked++; }
+      else if (m && m.candidates && m.candidates.length) unsure++;
+      else { const id = uid(); k.students.push({ id, name: f.name, gender: '', wishes: [] }); o.links[id] = f.path; added++; }
+    });
+    save();
+    flush(true);
+    return { k, linked, added, unsure };
+  }
+
   // ---------- Loggfiler ----------
   function markDirty(ids) { [].concat(ids).filter(Boolean).forEach(id => dirty.add(id)); clearTimeout(markDirty.t); markDirty.t = setTimeout(() => flush(), 800); }
   async function flush(all) {
@@ -257,31 +302,46 @@
       ${root ? '' : '<p class="small muted">Välj <b>valvets översta mapp</b>. Chrome frågar om appen får se och ändra filer i mappen – svara Tillåt. Välj gärna "Tillåt vid varje besök" om det finns, så slipper du frågan nästa gång.</p>'}
     </section>`;
     if (root && perm === 'granted' && scan) {
-      const sug = suggestions();
-      const all = S.classes.flatMap(k => k.students.map(s => ({ s, k })));
-      const name = id => { const x = all.find(a => a.s.id === id); return x ? `${x.s.name} (${x.k.name})` : '?'; };
-      const open = sug.filter(x => !x.linkedId), done = sug.filter(x => x.linkedId);
-      const linkedIds = new Set(Object.keys(o.links));
-      const noFile = all.filter(a => !linkedIds.has(a.s.id));
-      const optList = (sel, classIds) => {
-        const first = all.filter(a => classIds && classIds.includes(a.k.id)), rest = all.filter(a => !(classIds && classIds.includes(a.k.id)));
-        const opt = a => `<option value="${a.s.id}" ${a.s.id === sel ? 'selected' : ''}>${esc(a.s.name)} (${esc(a.k.name)})</option>`;
-        return `<option value="">– ingen –</option>${first.map(opt).join('')}${rest.length ? `<optgroup label="Andra klasser">${rest.map(opt).join('')}</optgroup>` : ''}`;
+      const all = S.classes.flatMap(k => k.students.map(st => ({ s: st, k })));
+      const ocs = obsClasses();
+      const shown = ocs.filter(x => targetOf(x.key) !== 'skip'), skipped = ocs.filter(x => targetOf(x.key) === 'skip');
+      const chosen = shown.filter(x => targetOf(x.key)), open = shown.filter(x => !targetOf(x.key));
+      const classRow = oc => {
+        const tgt = targetOf(oc.key);
+        const nLinked = oc.files.filter(f => Object.values(o.links).includes(f.path)).length;
+        const k = tgt && tgt !== 'new' && tgt !== 'skip' ? B().klass(tgt) : null;
+        const sel = `<select data-obsclass="${esc(oc.key)}">
+          <option value="" ${!tgt ? 'selected' : ''}>Välj …</option>
+          ${S.classes.map(x => `<option value="${x.id}" ${tgt === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+          <option value="new" ${tgt === 'new' ? 'selected' : ''}>+ Ny klass i appen: ${esc(oc.label)}</option>
+          <option value="skip">Hoppa över (visa inte)</option></select>`;
+        const students = k ? (() => {
+          const rows = oc.files.map(f => {
+            const lid = Object.keys(o.links).find(id => o.links[id] === f.path);
+            const stu = lid && all.find(a2 => a2.s.id === lid);
+            const diff = stu && window.Import.nameKey(stu.s.name) !== window.Import.nameKey(f.name);
+            return `<tr><td>${esc(f.name)}</td><td>${lid ? `<b>${esc(stu ? stu.s.name : '?')}</b>${diff ? ` <button class="btn small-btn" data-obsrename="${lid}" data-to="${esc(f.name)}" title="Det gamla namnet sparas som smeknamn">Använd Obsidian-namnet</button>` : ''} <button class="xbtn" data-obsunlink="${lid}" title="Ta bort kopplingen">×</button>`
+              : `<select data-obspick="${esc(f.path)}" data-obsk="${k.id}" data-name="${esc(f.name)}"><option value="">– inte kopplad –</option>${k.students.filter(st => !o.links[st.id]).map(st => `<option value="${st.id}">${esc(st.name)}</option>`).join('')}<option value="new">+ Lägg till som ny elev</option></select>`}</td></tr>`;
+          }).join('');
+          const diffs = oc.files.map(f => { const lid = Object.keys(o.links).find(id => o.links[id] === f.path); const stu = lid && all.find(a2 => a2.s.id === lid); return stu && window.Import.nameKey(stu.s.name) !== window.Import.nameKey(f.name) ? lid : null; }).filter(Boolean);
+          return `<details class="add-box obs-studs"><summary>Elever (${nLinked} av ${oc.files.length} kopplade)</summary>
+            <table class="list-table obs-table"><thead><tr><th>Fil i Obsidian</th><th>Elev i ${esc(k.name)}</th></tr></thead><tbody>${rows}</tbody></table>
+            <div class="row gap">${oc.files.length > nLinked ? '<button class="btn small-btn" data-obs="savelinks">Spara valen</button>' : ''}
+            ${diffs.length > 1 ? `<button class="btn small-btn" data-obsrenameall="${esc(oc.key)}" title="Byt till namnen från Obsidian för alla ${diffs.length} – de gamla sparas som smeknamn">Använd Obsidian-namnen för alla (${diffs.length})</button>` : ''}</div></details>`;
+        })() : '';
+        return `<div class="obs-class ${nLinked === oc.files.length && k ? 'ok' : ''}">
+          <div class="oc-head"><b class="oc-name">${esc(oc.label)}</b><span class="small muted">${oc.files.length} elevfiler</span>
+            <span class="oc-arrow">→</span>${sel}
+            ${tgt ? `<span class="small ${nLinked === oc.files.length ? 'good-text' : ''}">${nLinked} av ${oc.files.length} kopplade</span>` : ''}
+            ${tgt && nLinked < oc.files.length ? `<button class="btn small-btn primary" data-obsimport="${esc(oc.key)}">${tgt === 'new' ? 'Skapa klassen och importera' : 'Importera klassen'}</button>` : ''}</div>
+          ${students}</div>`;
       };
-      html += `<section class="card"><h2 class="h">Koppla elevfiler till eleverna i appen</h2>
-        <p class="small muted">${scan.files.length} elevfiler hittades. Appen föreslår vilken elev varje fil hör till (namn och klass). Kontrollera och tryck <b>Spara kopplingarna</b>.</p>
+      html += `<section class="card"><h2 class="h">Klasser i valvet</h2>
+        <p class="small muted">${scan.files.length} elevfiler i ${ocs.length} klasser hittades. Välj för varje klass vilken klass i appen den hör till – eller <b>Hoppa över</b> gamla klasser, så visas de inte mer. Tryck sedan <b>Importera klassen</b>: elever som redan finns i appen kopplas till sin fil (namn och smeknamn matchas), och de som saknas läggs till.</p>
         ${scan.error ? `<p class="bad-text small">${esc(scan.error)}</p>` : ''}
-        ${open.length ? `<div class="table-wrap"><table class="list-table obs-table"><thead><tr><th>Fil i Obsidian</th><th>Klass</th><th>Elev i appen</th><th></th></tr></thead><tbody>
-          ${open.map(x => `<tr><td>${esc(x.f.name)}<div class="small muted">${esc(x.f.path)}</div></td><td>${esc(x.f.klass || '–')}${x.f.grupp ? ` <span class="small muted">${esc(x.f.grupp)}</span>` : ''}</td>
-            <td><select data-obspick="${esc(x.f.path)}">${optList(x.suggestId, x.classIds)}</select>${x.suggestId ? ` <span class="small good-text">förslag (${esc(x.how || '')})</span>` : x.cands.length ? ' <span class="small warn-text">flera möjliga</span>' : ''}</td>
-            <td>${!x.suggestId && x.classIds.length ? `<button class="btn small-btn" data-obsadd="${esc(x.f.path)}" title="Lägg till eleven i ${esc(S.classes.find(k => k.id === x.classIds[0]).name)}">+ Lägg till i appen</button>` : ''}</td></tr>`).join('')}
-        </tbody></table></div>
-        <div class="row gap"><button class="btn primary" data-obs="savelinks">Spara kopplingarna</button></div>` : '<p class="good-text small">✓ Alla elevfiler är kopplade.</p>'}
-        ${done.length ? `<details class="add-box"><summary>Kopplade (${done.length})</summary>
-          ${done.map(x => { const st = all.find(a => a.s.id === x.linkedId); const diff = st && window.Import.nameKey(st.s.name) !== window.Import.nameKey(x.f.name);
-            return `<div class="obs-done small"><span>${esc(x.f.name)} → <b>${esc(name(x.linkedId))}</b></span>${diff ? ` <button class="btn small-btn" data-obsrename="${x.linkedId}" data-to="${esc(x.f.name)}" title="Byt namn i appen till ${esc(x.f.name)} – det gamla sparas som smeknamn">Använd Obsidian-namnet</button>` : ''} <button class="xbtn" data-obsunlink="${x.linkedId}" title="Ta bort kopplingen">×</button></div>`; }).join('')}
-        </details>` : ''}
-        ${noFile.length && scan.files.length ? `<details class="add-box"><summary>Elever i appen utan elevfil (${noFile.length})</summary><p class="small">${noFile.map(a => esc(a.s.name) + ' <span class="muted">(' + esc(a.k.name) + ')</span>').join(', ')}</p><p class="small muted">Skapa filen i Obsidian och tryck ↻ Läs valvet igen.</p></details>` : ''}
+        ${chosen.length ? `<div class="obs-classes">${chosen.map(classRow).join('')}</div>` : ''}
+        ${open.length ? `<h3 class="h3">Inte valda än (${open.length})</h3><div class="obs-classes">${open.map(classRow).join('')}</div>` : ''}
+        ${skipped.length ? `<details class="add-box"><summary>Överhoppade klasser (${skipped.length})</summary>${skipped.map(oc => `<div class="obs-done small"><span>${esc(oc.label)} <span class="muted">(${oc.files.length})</span></span><button class="btn small-btn" data-obsunskip="${esc(oc.key)}">Visa igen</button></div>`).join('')}</details>` : ''}
       </section>
       <section class="card"><h2 class="h">Fält som visas i appen</h2>
         <p class="small muted">Egenskaper från elevfilerna som visas på elevens sida i elevloggen. De läses direkt från filen och sparas inte i appen. Känsliga fält är avkryssade från början.</p>
@@ -310,12 +370,25 @@
         if (act === 'writeall') { const n = await flush(true); toast(`${n || 0} loggfiler skrivna.`); }
         if (act === 'savelinks') {
           let n = 0;
-          document.querySelectorAll('[data-obspick]').forEach(sel => { if (sel.value) { Object.keys(o.links).forEach(k => { if (o.links[k] === sel.dataset.obspick) delete o.links[k]; }); o.links[sel.value] = sel.dataset.obspick; n++; } });
+          document.querySelectorAll('[data-obspick]').forEach(sel => {
+            if (!sel.value) return;
+            let id = sel.value;
+            if (id === 'new') { const k = B().klass(sel.dataset.obsk); if (!k) return; id = B().uid(); k.students.push({ id, name: sel.dataset.name, gender: '', wishes: [] }); }
+            Object.keys(o.links).forEach(k => { if (o.links[k] === sel.dataset.obspick) delete o.links[k]; });
+            o.links[id] = sel.dataset.obspick; n++;
+          });
           save(); toast(`${n} kopplingar sparade.`); rerender(); flush(true);
         }
       } catch (err) { if (err && err.name !== 'AbortError') toast('Kunde inte öppna valvet: ' + (err.message || err)); }
       return true;
     }
+    const im = t.closest('[data-obsimport]');
+    if (im) {
+      const r = importClass(im.dataset.obsimport);
+      if (r) toast(`${r.k.name}: ${r.linked} kopplade, ${r.added} nya elever${r.unsure ? `, ${r.unsure} att välja själv under Elever` : ''}.`);
+      rerender(); return true;
+    }
+    const us = t.closest('[data-obsunskip]'); if (us) { delete o.classMap[us.dataset.obsunskip]; save(); rerender(); return true; }
     const ul = t.closest('[data-obsunlink]'); if (ul) { delete o.links[ul.dataset.obsunlink]; save(); rerender(); return true; }
     const rn = t.closest('[data-obsrename]');
     if (rn) {
@@ -327,6 +400,17 @@
         save(); toast(`${old} heter nu ${info.s.name} i appen. "${old}" sparas som smeknamn.`); rerender();
       }
       return true;
+    }
+    const ra = t.closest('[data-obsrenameall]');
+    if (ra) {
+      const oc = obsClasses().find(x => x.key === ra.dataset.obsrenameall);
+      const I = window.Import; let n = 0;
+      (oc ? oc.files : []).forEach(f => {
+        const lid = Object.keys(o.links).find(id => o.links[id] === f.path);
+        const info = lid && findStudent(lid);
+        if (info && I.nameKey(info.s.name) !== I.nameKey(f.name)) { const old = info.s.name; info.s.name = f.name; info.k.aliases = info.k.aliases || {}; info.k.aliases[I.nameKey(old)] = info.s.id; n++; }
+      });
+      save(); toast(`${n} namn är ändrade. De gamla sparas som smeknamn.`); rerender(); return true;
     }
     const ad = t.closest('[data-obsadd]');
     if (ad) {
@@ -343,6 +427,7 @@
     if (t.matches('[data-obswrite]')) { o.writeLogs = t.checked; B().save(); if (t.checked) flush(true); return true; }
     if (t.matches('[data-obsfolder]')) { o.folder = (t.value || 'Elevloggar').replace(/[\\:*?"<>|]/g, '').trim() || 'Elevloggar'; B().save(); return true; }
     if (t.matches('[data-obspick]')) return true;
+    if (t.matches('[data-obsclass]')) { o.classMap = o.classMap || {}; o.classMap[t.dataset.obsclass] = t.value; B().save(); rerender(); return true; }
     return false;
   }
 

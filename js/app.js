@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.3.0';
   const CHANGELOG = [
+    { v: '2.3.0', date: '2026-12-03', items: [
+      'Obsidian: elevfilerna visas nu <b>klass för klass</b>. Välj vilken klass i appen varje Obsidian-klass hör till, skapa en ny klass, eller <b>hoppa över</b> gamla klasser. <b>Importera klassen</b> kopplar alla elever på en gång och lägger till de som saknas.',
+      'Obsidian: "+ Lägg till som ny elev" och "Använd Obsidian-namnen för alla".',
+      'Grupprum: grupperna <b>finns kvar för varje klass</b> när du byter klass och kommer tillbaka.',
+      'Grupprum: <b>💾 Spara grupperna</b> med ett namn och hämta dem igen senare.'
+    ] },
     { v: '2.2.0', date: '2026-12-03', items: [
       'Elevlogg: koppling till ditt <b>Obsidian-valv</b> (Chrome/Edge). Appen hittar elevfilerna (<code>typ: elev</code>), föreslår vilken elev varje fil hör till och visar valda fält – t.ex. anpassningar – på elevens sida och när du antecknar. Appen skriver aldrig i dina filer.',
       'Appen skriver en egen <b>loggfil per elev</b> i mappen Elevloggar i valvet, med egenskaper för Bases och loggen månad för månad.',

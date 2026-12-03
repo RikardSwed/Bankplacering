@@ -850,3 +850,11 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .obs-props dt { color: var(--muted); }
 .obs-props dd { margin: 0; white-space: pre-wrap; }
 .obs-mini { background: #faf8ff; border: 1px solid #d7cdf0; border-radius: 8px; padding: 6px 10px; margin: 4px 0 8px; }
+.obs-classes { display: grid; gap: 8px; margin: 8px 0; }
+.obs-class { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+.obs-class.ok { border-color: #bcdcbf; background: #f6fbf6; }
+.oc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.oc-name { min-width: 70px; font-size: 16px; }
+.oc-arrow { color: var(--muted); }
+.obs-studs { margin-top: 6px; }
+.gsets { margin-top: 6px; }

@@ -710,7 +710,7 @@
   function onClick(e) {
     const t = e.target;
     const { toast } = B();
-    if (window.Obsidian && t.closest('[data-obs], [data-obsunlink], [data-obsrename], [data-obsadd]')) { window.Obsidian.onClick(e); return true; }
+    if (window.Obsidian && t.closest('[data-obs], [data-obsunlink], [data-obsrename], [data-obsadd], [data-obsimport], [data-obsunskip], [data-obsrenameall]')) { window.Obsidian.onClick(e); return true; }
     const cp = t.closest('[data-elcopyplan]');
     if (cp) { const ta = cp.closest('.plan-item').querySelector('textarea'); const txt = `${cp.dataset.label}: ${ta.value}`; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Planen är kopierad – klistra in den i Obsidian.'), () => toast('Kunde inte kopiera.')); return true; }
     const vb = t.closest('[data-elview]'); if (vb) { st.view = vb.dataset.elview; B().render(); return true; }
