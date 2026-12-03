@@ -64,6 +64,7 @@
     if (!Array.isArray(L.contexts)) { L.contexts = DEFAULT_CONTEXTS.map(label => ({ id: uid(), label })); L.ctxV = 2; }
     // Nya förval i senare versioner läggs till hos den som redan har listan
     if ((L.ctxV || 1) < 2) { ['Läxförhör', 'Prov'].forEach(label => { if (!L.contexts.some(c => c.label === label)) L.contexts.push({ id: uid(), label }); }); L.ctxV = 2; }
+    if (!Array.isArray(L.ladder)) L.ladder = DEFAULT_LADDER.map(([type, count, days, suggestion]) => ({ id: uid(), type, count, days, suggestion }));
     if (!Array.isArray(L.actions)) {
       L.actions = [];
       DEFAULT_ACTIONS.forEach(([beh, type, text]) => {
@@ -107,6 +108,14 @@
     ['Arbetar inte', 'forebygg', 'Kolla att uppgiften har rätt svårighetsgrad och att instruktionen finns skriftligt'],
     ['Kommer sent', 'stund', 'Hälsa välkommen kort och hänvisa till uppgiften på tavlan – ta det efteråt'],
     ['Kommer sent', 'forebygg', 'Starta med en kort uppgift som "lönar sig" att vara i tid till']
+  ];
+  // Trappan: regler som ger förslag när något upprepas (typ, antal, inom antal dagar, förslag)
+  const LADDER_TYPES = [['same', 'Samma beteende'], ['any', 'Negativa, alla sorter'], ['notcorrected', 'Rättade sig inte vid tillsägelse']];
+  const DEFAULT_LADDER = [
+    ['same', 3, 14, 'Enskilt samtal med eleven – vad händer, och vad behöver eleven?'],
+    ['notcorrected', 2, 14, 'Samtal och en plan för eleven (📋 Planer)'],
+    ['any', 5, 14, 'Prata med mentorn'],
+    ['any', 8, 30, 'Kontakt med hemmet – tillsammans med mentorn']
   ];
   const REL_LEVELS = [[1, 'Svag'], [2, 'Osäker'], [3, 'Bra'], [4, 'Mycket bra']];
   const RESPONSES = [['', 'Ingen tillsägelse'], ['direct', 'Rättade sig direkt'], ['after', 'Rättade sig efter flera'], ['not', 'Rättade sig inte']];
@@ -197,19 +206,20 @@
     const { esc } = B();
     ensureClass();
     if (!loaded) { v.innerHTML = '<section class="card"><p class="muted">Läser in elevloggen …</p></section>'; return; }
-    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['relation', '🤝 Relation'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
+    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
     const follow = entries.filter(e => e.followUp && !e.followDone).length;
+    const nLadder = ladderAll().length;
     v.innerHTML = `<div class="wrap elog">
       <section class="card elog-head">
         <div class="row between wrap"><h2 class="h">Elevlogg</h2>
           <div class="seg elog-tabs">${tabs.map(([id, l]) => `<button class="${st.view === id ? 'on' : ''}" data-elview="${id}">${l}</button>`).join('')}</div></div>
         ${loadErr ? '<p class="bad-text small">Webbläsaren tillåter inte lokal lagring (IndexedDB) här – anteckningar sparas inte.</p>' : ''}
-        ${follow ? `<p class="small"><button class="linkbtn" data-elfollow>⚑ ${follow} ${follow === 1 ? 'händelse' : 'händelser'} att följa upp</button></p>` : ''}
+        ${follow || nLadder ? `<p class="small">${follow ? `<button class="linkbtn" data-elfollow>⚑ ${follow} ${follow === 1 ? 'händelse' : 'händelser'} att följa upp</button>` : ''}${follow && nLadder ? ' · ' : ''}${nLadder ? `<button class="linkbtn" data-elview="trappa">📶 ${nLadder} ${nLadder === 1 ? 'förslag' : 'förslag'} från trappan</button>` : ''}</p>` : ''}
       </section>
       <div id="elog-body"></div>
     </div>`;
     const body = $('#elog-body', v);
-    ({ lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
+    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
     fillObsidian(v);
   }
 
@@ -286,6 +296,7 @@
       ${map}
       ${rest.length ? `<div class="el-list">${p ? '<span class="small muted">Inte på kartan:</span>' : ''}${rest.map(s => `<button class="chip el-chip" data-ellog="${s.id}">${esc(s.name)} ${badge(s.id)}</button>`).join('')}</div>` : ''}
     </section>
+    ${(() => { const ids = new Set(k.students.map(x => x.id)); const tr = ladderAll().filter(x => ids.has(x.sid)); return tr.length ? `<section class="card ladder-card"><h3 class="h3">📶 Trappan föreslår (${tr.length})</h3>${tr.slice(0, 6).map(ladderRow).join('')}${tr.length > 6 ? '<button class="linkbtn small" data-elview="trappa">Visa alla …</button>' : ''}</section>` : ''; })()}
     <section class="card"><h3 class="h3">Idag i ${esc(k.name)} (${todays.length})</h3>
       ${todays.length ? `<div class="elog-list">${todays.map(e => entryHTML(e, { noDate: true })).join('')}</div>` : '<p class="muted small">Inget antecknat idag.</p>'}
     </section>`;
@@ -339,7 +350,9 @@
     </section>
     <div class="obs-slot" data-obsstudent="${s.id}"></div>
     ${relationCard(s, k)}
+    ${(() => { const tr = ladderFor(s.id); return tr.length ? `<section class="card ladder-card"><h3 class="h3">📶 Trappan föreslår</h3>${tr.map(ladderRow).join('')}</section>` : ''; })()}
     ${plansCard(s)}
+    ${effectCard(s)}
     <section class="card"><h3 class="h3">Tidslinje (${list.length})</h3>
       ${list.length ? `<div class="elog-list">${list.map(e => entryHTML(e, { idx, forStudent: s.id, hideName: true })).join('')}</div>` : '<p class="muted small">Inga händelser under perioden.</p>'}
     </section>` : ''}`;
@@ -379,6 +392,16 @@
       <div class="table-wrap"><table class="list-table el-matrix"><thead><tr><th>Elev</th><th class="c">−</th><th class="c">+</th>${cols.map(([lab, c]) => `<th class="c ${c.kind}" title="${esc(lab)}"><span>${esc(lab)}</span></th>`).join('')}</tr></thead>
         <tbody>${rows.filter(s => per.get(s.id).neg || per.get(s.id).pos).map(s => { const c = per.get(s.id); return `<tr><td><button class="linkbtn" data-elgo="${s.id}">${esc(s.name)}</button></td><td class="c neg">${c.neg || ''}</td><td class="c pos">${c.pos || ''}</td>${cols.map(([lab, cc]) => `<td class="c ${c.beh[lab] ? 'hit ' + cc.kind : ''}">${c.beh[lab] || ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>` : ''}
       ${none.length && none.length < k.students.length ? `<p class="small"><span class="muted">Inga anteckningar under perioden:</span> ${none.map(s => esc(s.name)).join(', ')}</p>` : ''}
+      ${(() => {
+        const pairs = new Map();
+        list.filter(e => e.kind === 'neg').forEach(e => (e.others || []).forEach(o2 => { if (!ids.has(o2)) return; const key = [e.studentId, o2].sort().join('|'); pairs.set(key, (pairs.get(key) || 0) + 1); }));
+        const top = [...pairs.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        if (!top.length) return '';
+        const sOf = id => k.students.find(x => x.id === id);
+        return `<h3 class="h3">Ofta inblandade tillsammans</h3><p class="small muted">Elever som ofta är med i samma negativa händelser. Du kan låta bänkplaceringen hålla isär dem.</p>
+          ${top.map(([key, n]) => { const [a, b2] = key.split('|').map(sOf); if (!a || !b2) return ''; const apart = (a.avoid || []).includes(b2.id) || (b2.avoid || []).includes(a.id);
+            return `<div class="pair-row"><span><b>${esc(a.name)}</b> och <b>${esc(b2.name)}</b> <span class="muted">– ${n} gånger</span></span>${apart ? '<span class="small good-text">✓ Ska inte sitta med varandra</span>' : `<button class="btn small-btn" data-elapart="${a.id}|${b2.id}">Ska inte sitta med varandra</button>`}</div>`; }).join('')}`;
+      })()}
       <h3 class="h3">Vecka för vecka</h3>
       <div class="week-bars">${weeks.map(w => `<div class="wb"><div class="wb-col" title="v. ${w.w}: ${w.neg} negativa, ${w.pos} positiva"><span class="wb-pos" style="height:${Math.round(70 * w.pos / maxW)}px"></span><span class="wb-neg" style="height:${Math.round(70 * w.neg / maxW)}px"></span></div><span class="small">v.${w.w}</span></div>`).join('')}</div>
       <p class="small muted">Grönt = positiva, rött = negativa.</p>
@@ -441,6 +464,17 @@
       <div class="bank">${ACTION_TYPES.map(([type, title, help]) => `<div class="bank-col"><b>${title}</b><div class="small muted">${help}</div>
         ${L.actions.filter(a => a.type === type && !a.behaviorId).map(a => `<div class="bank-item">${esc(a.text)} <button class="xbtn" data-elactdel="${a.id}" title="Ta bort">×</button></div>`).join('')}
         <div class="row gap"><input class="grow" data-elactnew="${type}" placeholder="Ny åtgärd …"><button class="btn small-btn" data-elactadd="${type}" data-beh="">+</button></div></div>`).join('')}</div>
+    </section>
+    <section class="card"><h2 class="h">📶 Trappan</h2>
+      <p class="small muted">Regler som ger förslag när något upprepas. Lägg gärna in skolans rutiner här när du kan dem. Förslagen syns under 📶 Trappa, i lektionsläget och på elevens sida.</p>
+      ${L.ladder.map(r => `<div class="rule-row ${r.off ? 'hidden-beh' : ''}">
+        <label class="check small"><input type="checkbox" data-elrule="${r.id}" data-f="off" ${r.off ? '' : 'checked'}></label>
+        <select data-elrule="${r.id}" data-f="type">${LADDER_TYPES.map(([v2, l]) => `<option value="${v2}" ${r.type === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input type="number" class="numin" min="1" data-elrule="${r.id}" data-f="count" value="${r.count}"> <span class="small">gånger på</span>
+        <input type="number" class="numin" min="1" data-elrule="${r.id}" data-f="days" value="${r.days}"> <span class="small">dagar →</span>
+        <input class="grow" data-elrule="${r.id}" data-f="suggestion" value="${esc(r.suggestion)}">
+        <button class="xbtn" data-elladdel="${r.id}" title="Ta bort regeln">×</button></div>`).join('')}
+      <button class="btn small-btn" data-elladdadd>+ Ny regel</button>
     </section>
     <section class="card"><h2 class="h">Ämnen</h2>
       <div class="chips">${L.subjects.map(s => `<span class="chip">${esc(s)} <button class="xbtn" data-elsubjdel="${esc(s)}" title="Ta bort ämnet">×</button></span>`).join('')}</div>
@@ -569,6 +603,79 @@
   }
   function planFor(sid, behaviorId) { const p = profile(sid); return p && p.plans && p.plans[behaviorId] ? p.plans[behaviorId] : ''; }
 
+  // ---------- Trappan ----------
+  const nowTs = () => { const d = new Date(); return isoOf(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  function ladderFor(sid) {
+    const L = cfg();
+    const done = (profile(sid) || {}).ladderDone || {};
+    const neg = entries.filter(e => e.kind === 'neg' && e.studentId === sid);
+    const out = [];
+    L.ladder.filter(r => !r.off).forEach(r => {
+      const since = addDays(today(), -(r.days - 1));
+      const fresh = key => neg.filter(e => e.date >= since && (!done[key] || e.ts > done[key]));
+      const rn = LADDER_TYPES.find(x => x[0] === r.type);
+      if (r.type === 'same') {
+        const by = new Map();
+        fresh(null).forEach(e => { const k2 = e.behaviorId || labelOf(e); if (!by.has(k2)) by.set(k2, e); });
+        by.forEach((e0, bid) => {
+          const key = r.id + ':' + bid;
+          const ev = fresh(key).filter(e => (e.behaviorId || labelOf(e)) === bid);
+          if (ev.length >= r.count) out.push({ sid, key, rule: r, n: ev.length, what: `${ev.length} × ${labelOf(e0).toLowerCase()} på ${r.days} dagar`, bid: e0.behaviorId });
+        });
+      } else {
+        const key = r.id;
+        const ev = fresh(key).filter(e => r.type === 'any' || e.response === 'not');
+        if (ev.length >= r.count) out.push({ sid, key, rule: r, n: ev.length, what: r.type === 'any' ? `${ev.length} negativa på ${r.days} dagar` : `rättade sig inte ${ev.length} gånger på ${r.days} dagar`, bid: null });
+      }
+      void rn;
+    });
+    // bara det "högsta" förslaget per regeltyp och beteende behövs, men visa alla – de är olika steg
+    return out;
+  }
+  function ladderAll() {
+    if (!loaded) return [];
+    const out = [];
+    B().S.classes.forEach(k => k.students.forEach(s => out.push(...ladderFor(s.id))));
+    return out;
+  }
+  function ladderRow(x) {
+    const { esc } = B();
+    const info = studentIndex().get(x.sid);
+    return `<div class="ladder-row"><div><button class="linkbtn" data-elgo="${x.sid}"><b>${esc(info ? info.s.name : '?')}</b></button>${info ? ` <span class="small muted">${esc(info.k.name)}</span>` : ''} – ${esc(x.what)}
+        <div class="small">→ <b>${esc(x.rule.suggestion)}</b>${planFor(x.sid, x.bid) ? ' <span class="muted">(eleven har en plan för detta)</span>' : ''}</div></div>
+      <button class="btn small-btn" data-elladder="${x.sid}" data-key="${esc(x.key)}" data-text="${esc(x.what + ' → ' + x.rule.suggestion)}" title="Du har gjort det här – trappan börjar räkna om">✓ Gjort</button></div>`;
+  }
+  function renderLadder(body) {
+    const { esc, S } = B();
+    const all = ladderAll();
+    const byClass = new Map();
+    all.forEach(x => { const info = studentIndex().get(x.sid); const kn = info ? info.k.name : '?'; if (!byClass.has(kn)) byClass.set(kn, []); byClass.get(kn).push(x); });
+    body.innerHTML = `<section class="card"><h2 class="h">📶 Trappan</h2>
+      <p class="small muted">Förslag när något upprepas, enligt reglerna under ⚙️ Inställningar. Tryck <b>✓ Gjort</b> när du har gjort det – då räknar trappan bara händelser efter det. Gjort-markeringarna används också för att visa effekten på elevens sida.</p>
+      ${all.length ? [...byClass.entries()].map(([kn, xs]) => `<h3 class="h3">${esc(kn)}</h3>${xs.map(ladderRow).join('')}`).join('') : '<p class="good-text">Inga förslag just nu.</p>'}
+    </section>`;
+    void S;
+  }
+  // Effekt: hur ofta det hände före och efter en plan eller en åtgärd från trappan
+  function effectCard(s) {
+    const { esc } = B();
+    const p = profile(s.id) || {};
+    const items = [];
+    Object.entries(p.planDates || {}).forEach(([bid, ts]) => { if ((p.plans || {})[bid]) items.push({ ts, label: `Plan: ${(behaviorOf(bid) || {}).label || '?'}`, bid, days: 14 }); });
+    (p.ladderLog || []).forEach(l => { const bid = l.key.includes(':') ? l.key.split(':')[1] : null; const r = cfg().ladder.find(x => l.key.startsWith(x.id)); items.push({ ts: l.ts, label: `Trappan: ${l.text}`, bid: bid && behaviorOf(bid) ? bid : null, days: r ? r.days : 14 }); });
+    if (!items.length) return '';
+    const neg = entries.filter(e => e.kind === 'neg' && e.studentId === s.id);
+    const rows = items.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 8).map(it => {
+      const d0 = it.ts.slice(0, 10);
+      const before = neg.filter(e => (!it.bid || e.behaviorId === it.bid) && e.date >= addDays(d0, -it.days) && e.ts <= it.ts).length;
+      const passed = Math.min(it.days, Math.round((new Date(today() + 'T12:00') - new Date(d0 + 'T12:00')) / 864e5));
+      const after = neg.filter(e => (!it.bid || e.behaviorId === it.bid) && e.ts > it.ts && e.date <= addDays(d0, it.days)).length;
+      const trend = passed < 3 ? '<span class="muted">för tidigt att säga</span>' : after < before ? '<span class="good-text">▼ färre</span>' : after > before ? '<span class="bad-text">▲ fler</span>' : '<span class="muted">= lika</span>';
+      return `<div class="eff-row"><span>${esc(it.label)} <span class="small muted">(${esc(shortDay(d0))})</span></span><span class="small">${it.days} dagar före: <b>${before}</b> · efter${passed < it.days ? ` (hittills ${passed} d)` : ''}: <b>${after}</b> ${trend}</span></div>`;
+    }).join('');
+    return `<section class="card"><h3 class="h3">📈 Effekt</h3><p class="small muted">Hur ofta det hände före och efter att du lade in en plan eller gjorde något från trappan.</p>${rows}</section>`;
+  }
+
   // ---------- Relation ----------
   function relNeeds(sid) {
     const p = profile(sid);
@@ -657,6 +764,7 @@
     const sel = st.evBeh ? groups.get(st.evBeh) : null;
     const bars = (pairs, cls) => { const max = Math.max(1, ...pairs.map(x => x[1])); return pairs.map(([l, n]) => `<div class="bar-row"><span>${esc(l)}</span><span class="bar ${cls || ''}" style="--w:${Math.round(100 * n / max)}%"></span><b>${n}</b></div>`).join(''); };
     const countBy = (items, fn) => { const m = new Map(); items.forEach(e => [].concat(fn(e)).forEach(k2 => { if (k2) m.set(k2, (m.get(k2) || 0) + 1); })); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    const ctxTop = countBy(list.filter(e => e.kind === 'neg'), e => (e.context || []).map(ctxLabel)).slice(0, 5);
     let detail = '';
     if (sel) {
       const it = sel.items;
@@ -698,6 +806,8 @@
     body.innerHTML = `<section class="card">
       <div class="row wrap gap"><label class="field">Klass <select data-elevclass><option value="all">Alla klasser</option>${S.classes.map(k => `<option value="${k.id}" ${st.evClass === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label></div>
       ${filterBar(true)}
+      ${ctxTop.length ? `<div class="ctx-top small"><b>Negativa händelser sker oftast vid:</b> ${ctxTop.map(([l, n]) => `<span class="chip sm">${esc(l)} <b>${n}</b></span>`).join(' ')}
+        ${(() => { const tips = cfg().actions.filter(a => a.type === 'forebygg' && !a.behaviorId).slice(0, 2); return tips.length ? `<div class="muted">🧭 Förebygga: ${tips.map(a => esc(a.text)).join(' · ')}</div>` : ''; })()}</div>` : ''}
       <p class="small muted">Utgå från vad som har hänt. Klicka på en händelse för att se när och i vilka situationer den brukar uppstå – och åtgärder för att hantera och förebygga den.</p>
       ${G.length ? `<div class="ev-list">${G.map(g => { const pc = prevCount(g.key); const diff = g.items.length - pc; const nStud = new Set(g.items.map(e => e.studentId)).size; const topCtx = countBy(g.items, e => (e.context || []).map(ctxLabel))[0];
         return `<button class="ev-row ${g.kind} ${st.evBeh === g.key ? 'sel' : ''}" data-elevbeh="${esc(g.key)}"><span class="ee-kind">${g.kind === 'pos' ? '＋' : '－'}</span><b>${esc(g.label)}</b><span class="ev-n">${g.items.length}</span>
@@ -738,8 +848,23 @@
       put({ id: B().uid(), kind: 'rel', studentId: ri.dataset.elrelins, classId: info ? info.k.id : '', note: v, date: isoOf(now), ts: isoOf(now) + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), created: now.toISOString() });
       toast('Relationsinsatsen är sparad.'); B().render(); return true;
     }
+    const ld = t.closest('[data-elladder]');
+    if (ld) {
+      const [sid, key, text] = [ld.dataset.elladder, ld.dataset.key, ld.dataset.text];
+      const p0 = profile(sid) || {};
+      saveProfile(sid, { ladderDone: Object.assign({}, p0.ladderDone, { [key]: nowTs() }), ladderLog: [...(p0.ladderLog || []), { key, ts: nowTs(), text }] });
+      toast('Markerat som gjort. Trappan börjar räkna om från nu.'); B().render(); return true;
+    }
+    const ap = t.closest('[data-elapart]');
+    if (ap) {
+      const [a, b2] = ap.dataset.elapart.split('|').map(id => studentIndex().get(id));
+      if (a && b2) { a.s.avoid = [...new Set([...(a.s.avoid || []), b2.s.id])]; b2.s.avoid = [...new Set([...(b2.s.avoid || []), a.s.id])]; B().save(); toast(`${a.s.name} och ${b2.s.name} ska inte sitta med varandra – det gäller nästa bänkplacering.`); B().render(); }
+      return true;
+    }
+    if (t.closest('[data-elladdadd]')) { cfg().ladder.push({ id: B().uid(), type: 'same', count: 3, days: 14, suggestion: 'Nytt förslag' }); B().save(); B().render(); return true; }
+    const lrd = t.closest('[data-elladdel]'); if (lrd) { const L = cfg(); L.ladder = L.ladder.filter(r => r.id !== lrd.dataset.elladdel); B().save(); B().render(); return true; }
     const pa = t.closest('[data-elplanadd]');
-    if (pa) { const bid = ($('#el-planbeh') || {}).value; if (!bid) return true; const p0 = profile(pa.dataset.elplanadd) || {}; saveProfile(pa.dataset.elplanadd, { plans: Object.assign({}, p0.plans, { [bid]: '1. ' }) }); B().render(); return true; }
+    if (pa) { const bid = ($('#el-planbeh') || {}).value; if (!bid) return true; const p0 = profile(pa.dataset.elplanadd) || {}; saveProfile(pa.dataset.elplanadd, { plans: Object.assign({}, p0.plans, { [bid]: '1. ' }), planDates: Object.assign({}, p0.planDates, { [bid]: nowTs() }) }); B().render(); return true; }
     const aa = t.closest('[data-elactadd]');
     if (aa) { const inp = aa.parentElement.querySelector('[data-elactnew]'); const v = (inp.value || '').trim(); if (!v) return true; cfg().actions.push({ id: B().uid(), behaviorId: aa.dataset.beh, type: aa.dataset.elactadd, text: v }); B().save(); B().render(); return true; }
     const ad = t.closest('[data-elactdel]'); if (ad) { const L = cfg(); L.actions = L.actions.filter(a => a.id !== ad.dataset.elactdel); B().save(); B().render(); return true; }
@@ -772,6 +897,11 @@
     if (t.matches('[data-elctxlabel]')) { const c = cfg().contexts.find(x => x.id === t.dataset.elctxlabel); if (t.value.trim()) c.label = t.value.trim(); B().save(); return true; }
     if (t.matches('[data-elbehsubj]')) { behaviorOf(t.dataset.elbehsubj).subject = t.value; B().save(); return true; }
     if (t.matches('[data-elclasssubj]')) { L.classSubject[t.dataset.elclasssubj] = t.value; B().save(); return true; }
+    if (t.matches('[data-elrule]')) {
+      const r = cfg().ladder.find(x => x.id === t.dataset.elrule); const f = t.dataset.f;
+      if (f === 'off') r.off = !t.checked; else if (f === 'count' || f === 'days') r[f] = Math.max(1, parseInt(t.value, 10) || 1); else r[f] = t.value;
+      B().save(); return true;
+    }
     if (t.matches('[data-elevclass]')) { st.evClass = t.value; B().render(); return true; }
     if (t.matches('[data-elinterests]')) { saveProfile(t.dataset.elinterests, { interests: t.value.trim() }); B().toast('Sparat.'); return true; }
     if (t.matches('[data-elplan]')) { const p0 = profile(t.dataset.elplan) || {}; const plans = Object.assign({}, p0.plans); if (t.value.trim()) plans[t.dataset.beh] = t.value.trim(); else delete plans[t.dataset.beh]; saveProfile(t.dataset.elplan, { plans }); B().toast('Planen är sparad.'); return true; }
@@ -815,7 +945,7 @@
   // Siffror till hemskärmen
   function summary() {
     const t = today();
-    return { loaded, rel: relSuggestCount(), today: entries.filter(e => isEvent(e) && e.date === t).length, follow: entries.filter(e => e.followUp && !e.followDone).length, total: entries.length };
+    return { loaded, ladder: ladderAll().length, rel: relSuggestCount(), today: entries.filter(e => isEvent(e) && e.date === t).length, follow: entries.filter(e => e.followUp && !e.followDone).length, total: entries.length };
   }
   function openLesson(classId) { if (classId) st.classId = classId; st.view = 'lektion'; }
 

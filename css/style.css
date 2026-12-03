@@ -863,3 +863,12 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .obs-table tr.unsure td { background: #fff8e6; }
 .obs-table tr.warn td { background: #fbeae6; }
 .obs-table td:first-child { width: 36px; text-align: center; }
+/* v2.5 – trappa, effekt, par */
+.ladder-card { border-color: #f0c860; background: #fffaf0; }
+.ladder-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #f1e2b8; }
+.ladder-row:first-of-type { border-top: 0; }
+.rule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
+.rule-row input.grow { flex: 1; min-width: 200px; }
+.eff-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 5px 0; border-top: 1px solid #f1ece1; }
+.pair-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; }
+.ctx-top { background: #faf7f0; border-radius: 8px; padding: 8px 10px; margin: 8px 0; display: grid; gap: 4px; }

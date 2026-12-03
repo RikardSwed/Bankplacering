@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '2.5.0';
   const CHANGELOG = [
+    { v: '2.5.0', date: '2026-12-03', items: [
+      'Elevlogg: <b>📶 Trappan</b> – regler som ger förslag när något upprepas, t.ex. "samma beteende 3 gånger på 14 dagar → enskilt samtal". Du ställer in reglerna själv under Inställningar. Förslagen syns i lektionsläget, på elevens sida och på hemskärmen.',
+      '<b>✓ Gjort</b> på ett förslag – trappan börjar räkna om, och <b>📈 Effekt</b> på elevens sida visar om det blev färre händelser efteråt. Effekten visas även för planer per elev.',
+      'Klassvyn visar elever som <b>ofta är inblandade tillsammans</b> – med en knapp som gör att bänkplaceringen håller isär dem.',
+      'Händelser: visar i vilka <b>situationer</b> negativa händelser oftast sker, med förebyggande tips.'
+    ] },
     { v: '2.4.0', date: '2026-12-03', items: [
       'Obsidian: <b>förhandsgranska</b> varje klass innan import – se vilken elev i appen varje fil kopplas till (förslag utifrån namn, även när Obsidian har för- och efternamn), vilka som blir nya, och ändra.',
       'Obsidian: <b>bocka ur filer</b> som inte är elever (t.ex. anteckningsfiler för klassen) eller elever som inte ska med. Inget ändras förrän du trycker Importera.',
@@ -325,7 +331,7 @@
         ${S.classes.length ? '' : '<p>Ny här? Börja med att lägga in ett klassrum och en klass – eller <button class="btn" data-action="sample">prova med exempeldata</button></p>'}</section>
       <div class="home-grid">
         ${tile('elevlogg', '📝', 'Elevlogg', 'Skriv upp vad som händer under lektionen – positivt och negativt – och se mönster per elev, klass och vecka.',
-          sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}</span>` : '')}
+          sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}${sum.ladder ? `<i class="warn">📶 ${sum.ladder} förslag från trappan</i>` : ''}</span>` : '')}
         ${tile('lottning', '🎲', 'Bänkplacering', 'Lotta placeringar med önskemål, kön och platser i rummet.')}
         ${tile('grupprum', '🚪', 'Grupprum', 'Grupper, rumslottning och grupprumsplan för kommande veckor.')}
         ${tile('klasser', '👥', 'Klasser', 'Elever, önskemål och import från formulär.')}
