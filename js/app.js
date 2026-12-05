@@ -6,8 +6,12 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.9.0';
+  const APP_VERSION = '2.9.1';
   const CHANGELOG = [
+    { v: '2.9.1', date: '2026-12-05', items: [
+      'Resultat: <b>🔗 Koppla till …</b> när en elev inte är kopplad till sin elevfil – appen hittar filen med samma namn som i Trelson.',
+      'Resultat: elever som har bytt klass hittas ändå, på e-post eller hela namnet, och poängen skrivs i deras vanliga elevfil. Listan att välja elev i visar också andra klasser.'
+    ] },
     { v: '2.9.0', date: '2026-12-05', items: [
       'Ny del: <b>📊 Resultat</b>. Klistra in resultatlistan från Trelson – appen hittar eleverna och poängen, föreslår nästa fält i serien (t.ex. <i>Läxa 5 max 14</i>) och skriver poängen i elevernas filer i Obsidian, efter förhandsgranskning och med en kopia av varje fil först.',
       'Resultat: visar vilka i klassen som saknar resultat, och kommer ihåg elevernas e-post från Trelson så att de känns igen direkt nästa gång.'

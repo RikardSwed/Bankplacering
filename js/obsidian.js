@@ -663,7 +663,15 @@
     ok: () => !!root && perm === 'granted', connected: () => !!root,
     linkOf: sid => cfg().links[sid] || null, baseName,
     readText: async path => (await (await fileAt(path)).getFile()).text(),
-    writeText, backupStudentFile, readTypes, writeTypes
+    writeText, backupStudentFile, readTypes, writeTypes,
+    // Elevfilerna i valvet (typ: elev) – bara sökväg, namn, klass och grupp
+    files: () => (scan && scan.files) || [],
+    // Koppla en elev i appen till en elevfil (samma som vid importen under 📓 Obsidian)
+    link(k, st, path) {
+      cfg().links[st.id] = path;
+      if (!st.fullName) setFullName(k, st, baseName(path));
+      B().save(); markDirty(st.id);
+    }
   };
 
   window.Obsidian = {

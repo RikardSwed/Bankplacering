@@ -939,3 +939,8 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .res .field.grow input { width: 100%; }
 .res-table { width: 100%; }
 .res-table th { text-align: left; } .res-table th.num { text-align: right; }
+
+.tag.other-tag { background: #e8eefb; color: #2b4a8a; }
+.res-nolink { margin-top: 10px; padding: 10px 12px; background: #fdecea; border-radius: 10px; }
+.res-nolink p { margin: 0 0 6px; }
+.res-table td .small .btn { margin-top: 4px; }

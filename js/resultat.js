@@ -53,7 +53,19 @@
     Object.entries(k.aliases || {}).forEach(([a, id]) => { if (id === s.id) out.push(a); });
     return [...new Set(out.filter(Boolean).map(nk))];
   }
-  // Returnerar { sid, how } där how = 'epost' | 'namn' | 'gissat' | ''
+  const classOf = sid => B().S.classes.find(k => k.students.some(s => s.id === sid)) || null;
+  const studentOf = sid => { for (const k of B().S.classes) { const s = k.students.find(x => x.id === sid); if (s) return s; } return null; };
+  // Eleven finns inte i klassen – kanske har hen bytt klass? Sök i övriga klasser på e-post och hela namnet.
+  function otherClassMatch(r, k) {
+    const others = B().S.classes.filter(x => x.id !== k.id);
+    for (const kk of others) { const s = r.email && kk.students.find(x => x.email && x.email.toLowerCase() === r.email); if (s) return s.id; }
+    const rk = nk(r.name);
+    if (rk.split(' ').length < 2) return '';
+    const hits = [];
+    others.forEach(kk => kk.students.forEach(s => { if (namesOf(s, kk).includes(rk)) hits.push(s.id); }));
+    return hits.length === 1 ? hits[0] : '';
+  }
+  // Returnerar { sid, how } där how = 'epost' | 'namn' | 'gissat' | 'annan' | ''
   function autoMatch(rows, k) {
     const res = rows.map(r => {
       const byMail = r.email && k.students.find(s => s.email && s.email.toLowerCase() === r.email);
@@ -67,6 +79,8 @@
       // Bara förnamnet (med initial som "Alva S") – en gissning som visas gul
       const fn = k.students.filter(s => { const t = nk(s.name).split(' '); return t[0] === first && (t.length === 1 || (t[1].length <= 2 && last.startsWith(t[1].replace(/\W/g, '')))); });
       if (fn.length === 1) return { sid: fn[0].id, how: 'gissat' };
+      const oc = otherClassMatch(r, k);
+      if (oc) return { sid: oc, how: 'annan' };
       return { sid: '', how: '' };
     });
     // Samma elev får inte matchas två gånger
@@ -187,9 +201,39 @@
     const tj = await v.readTypes();
     if (tj) { try { sess.typesKeys = Object.keys(JSON.parse(tj).types || {}); } catch (e) { /* ignore */ } }
     sess.hasTypes = !!tj;
+    // Elever från andra klasser (t.ex. efter ett klassbyte) som finns i listan
+    const p0 = plan();
+    if (p0) for (const r of p0.rows) if (r.sid && !sess.files[r.sid]) await loadOne(r.sid);
     sess.series = collectSeries([...keys], sess.typesKeys);
     if (!sess.keyTouched) suggestKey();
     sess.loading = false; B().render();
+  }
+  async function loadOne(sid) {
+    const v = V(), path = v && v.linkOf(sid);
+    if (!path) { delete sess.files[sid]; return; }
+    try { sess.files[sid] = { path, text: await v.readText(path) }; }
+    catch (e) { sess.files[sid] = { path, error: 'Hittar inte filen – den kan ha flyttats eller bytt namn.' }; }
+  }
+  // Förslag på elevfil för en elev som inte är kopplad: en fil i valvet med samma namn som i Trelson
+  function fileSuggestion(r) {
+    const v = V();
+    if (!v || !r.sid) return null;
+    const s = studentOf(r.sid), kk = classOf(r.sid);
+    const want = new Set([nk(r.name), ...(s ? namesOf(s, kk).filter(n => n.includes(' ')) : [])]);
+    const hits = v.files().filter(f => want.has(nk(f.name)));
+    return hits.length === 1 ? { path: hits[0].path, name: hits[0].name, klass: hits[0].klass } : hits.length > 1 ? { many: hits.length } : null;
+  }
+  async function linkRows(idxs) {
+    const p = plan(), v = V();
+    if (!p || !v) return;
+    let n = 0;
+    for (const i of idxs) {
+      const r = p.rows[i]; const f = r && fileSuggestion(r);
+      if (!f || !f.path) continue;
+      v.link(classOf(r.sid), studentOf(r.sid), f.path); n++;
+    }
+    await loadFiles();   // läs filerna igen – nu vet appen vilka fält klassen har
+    if (n) B().toast(`${n} ${n === 1 ? 'elev är kopplad' : 'elever är kopplade'} till sin elevfil.`);
   }
   function suggestKey() {
     const max = sess.rows && sess.rows[0] ? sess.rows[0].max : null;
@@ -261,10 +305,11 @@
     // Kom ihåg e-post och smeknamn, så att nästa import går av sig själv
     const k = p.k;
     out.written.forEach(r => {
-      const s = k.students.find(x => x.id === r.sid);
+      const kk = classOf(r.sid) || k;
+      const s = kk.students.find(x => x.id === r.sid);
       if (!s) return;
       if (r.email && !s.email) s.email = r.email;
-      if (r.how === 'vald' && !namesOf(s, k).includes(nk(r.name))) { k.aliases = k.aliases || {}; k.aliases[nk(r.name)] = s.id; }
+      if (r.how === 'vald' && !namesOf(s, kk).includes(nk(r.name))) { kk.aliases = kk.aliases || {}; kk.aliases[nk(r.name)] = s.id; }
     });
     const ser = seriesOf(key);
     const R = store();
@@ -319,16 +364,25 @@
     const { esc } = B();
     const p = plan();
     if (!p) return '';
-    const opts = (sel) => `<option value="">– välj elev –</option>${p.k.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'sv')).map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.fullName || s.name)}</option>`).join('')}<option value="skip">Hoppa över</option>`;
+    const byName = (a, b) => (a.fullName || a.name).localeCompare(b.fullName || b.name, 'sv');
+    const optList = (k, sel) => k.students.slice().sort(byName).map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.fullName || s.name)}</option>`).join('');
+    const others = B().S.classes.filter(k => k.id !== p.k.id && k.students.length);
+    const opts = (sel) => `<option value="">– välj elev –</option><optgroup label="${esc(p.k.name)}">${optList(p.k, sel)}</optgroup>${others.map(k => `<optgroup label="Annan klass: ${esc(k.name)}">${optList(k, sel)}</optgroup>`).join('')}<option value="skip">Hoppa över</option>`;
     const rows = p.rows.map(r => {
       const [lbl, cls] = p.dup.has(r.sid) ? ['Samma elev två gånger', 'bad'] : STATUS[r.status];
-      const howTag = r.how === 'gissat' ? ' <span class="tag warn-tag" title="Bara förnamnet stämde – kontrollera">gissad</span>' : r.how === 'epost' ? ' <span class="tag" title="Känd sedan förra gången">e-post</span>' : '';
+      const oc = r.sid && classOf(r.sid);
+      const howTag = (r.how === 'gissat' ? ' <span class="tag warn-tag" title="Bara förnamnet stämde – kontrollera">gissad</span>' : r.how === 'epost' ? ' <span class="tag" title="Känd sedan förra gången">e-post</span>' : '')
+        + (oc && oc.id !== p.k.id ? ` <span class="tag other-tag" title="Eleven går i en annan klass i appen – poängen skrivs i samma elevfil som vanligt">${esc(oc.name)}</span>` : '');
+      const sug = r.status === 'nolink' ? fileSuggestion(r) : null;
+      const linkCell = r.status !== 'nolink' ? '' : sug && sug.path
+        ? `<div class="small"><button class="btn small-btn" data-res-link="${r.i}">🔗 Koppla till ${esc(sug.name)}</button></div>`
+        : `<div class="small muted">${sug && sug.many ? `${sug.many} elevfiler heter så – koppla under 📓 Obsidian.` : 'Hittar ingen elevfil med det namnet – koppla under 📓 Obsidian.'}</div>`;
       return `<tr class="st-${r.status}">
         <td><b>${esc(r.name)}</b><div class="small muted">${esc(r.email)}</div></td>
         <td><select data-res-pick="${r.i}" class="${r.sid ? '' : 'need'}">${opts(r.how === 'skip' ? 'skip' : r.sid)}</select>${howTag}</td>
         <td class="num"><b>${r.score}</b> <span class="muted small">/ ${r.max}</span></td>
         <td class="num">${r.oldTxt === null || r.oldTxt === '' ? '<span class="muted">–</span>' : esc(r.oldTxt)}</td>
-        <td><span class="res-st ${cls}">${lbl}</span></td></tr>`;
+        <td><span class="res-st ${cls}">${lbl}</span>${linkCell}</td></tr>`;
     }).join('');
     const unresolved = p.rows.filter(r => r.status === 'unmatched').length;
     const nolink = p.rows.filter(r => r.status === 'nolink').length;
@@ -336,7 +390,8 @@
     return `<section class="card"><h3 class="h3">2. Kontrollera</h3>
       <table class="tbl res-table"><thead><tr><th>I Trelson</th><th>Elev i appen</th><th class="num">Poäng</th><th class="num">Nu i filen</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       ${unresolved ? `<p class="small warn-text">${unresolved} ${unresolved === 1 ? 'elev' : 'elever'} känns inte igen – välj rätt elev i listan, eller <i>Hoppa över</i>.</p>` : ''}
-      ${nolink ? `<p class="small warn-text">${nolink} ${nolink === 1 ? 'elev är' : 'elever är'} inte kopplade till någon elevfil. Koppla klassen under Elevlogg → 📓 Obsidian.</p>` : ''}
+      ${nolink ? (() => { const can = p.rows.filter(r => r.status === 'nolink' && (fileSuggestion(r) || {}).path); return `<div class="res-nolink"><p class="small"><b>Ingen elevfil kopplad</b> betyder att appen vet vem eleven är, men inte vilken fil i Obsidian som hör till eleven. ${can.length ? 'Appen har hittat elevfiler med samma namn som i Trelson – kontrollera och koppla dem:' : 'Koppla eleverna under Elevlogg → 📓 Obsidian.'}</p>
+        ${can.length > 1 ? `<button class="btn small-btn primary" data-res="linkall">🔗 Koppla alla ${can.length} förslag</button>` : ''}</div>`; })() : ''}
       ${p.missing.length ? `<div class="res-missing"><b>Saknar resultat (${p.missing.length})</b> <span class="small muted">– finns i klassen men inte i listan från Trelson:</span>
         <div class="chips">${p.missing.map(s => `<span class="chip">${esc(s.name)}</span>`).join('')}</div>
         <button class="btn small-btn ghost" data-res="copymissing">📋 Kopiera namnen</button></div>` : '<p class="small good-text">Alla i klassen har ett resultat.</p>'}
@@ -379,6 +434,8 @@
     B().render();
   }
   function onClick(e) {
+    const lk = e.target.closest('[data-res-link]');
+    if (lk) { readKey(); linkRows([+lk.dataset.resLink]); return true; }
     const t = e.target.closest('[data-res]');
     if (!t) return false;
     const a = t.dataset.res;
@@ -388,6 +445,7 @@
     if (a === 'write') { readKey(); write(); }
     if (a === 'connect') { if (window.Elevlogg && window.Elevlogg.setView) window.Elevlogg.setView('obsidian'); B().ui.tab = 'elevlogg'; B().render(); }
     if (a === 'allow') O().reconnect().then(() => { if (sess.rows) loadFiles(); else B().render(); });
+    if (a === 'linkall') { readKey(); const p = plan(); linkRows(p.rows.filter(r => r.status === 'nolink').map(r => r.i)); }
     if (a === 'copymissing') { const p = plan(); const txt = p ? p.missing.map(s => s.fullName || s.name).join('\n') : ''; navigator.clipboard && navigator.clipboard.writeText(txt).then(() => B().toast('Namnen är kopierade.'), () => B().toast('Kunde inte kopiera.')); }
     return true;
   }
@@ -402,7 +460,11 @@
       B().render(); return true;
     }
     if (t.matches('[data-res-key]')) { sess.key = t.value; sess.keyTouched = true; B().render(); return true; }
-    if (t.matches('[data-res-pick]')) { readKey(); const i = +t.dataset.resPick; sess.choice[i] = t.value === '' ? undefined : t.value; if (t.value === '') delete sess.choice[i]; B().render(); return true; }
+    if (t.matches('[data-res-pick]')) {
+      readKey(); const i = +t.dataset.resPick; sess.choice[i] = t.value === '' ? undefined : t.value; if (t.value === '') delete sess.choice[i];
+      if (t.value && t.value !== 'skip' && !sess.files[t.value]) loadOne(t.value).then(() => B().render());
+      B().render(); return true;
+    }
     if (t.matches('[data-res-closed]')) { readKey(); sess.closedOk = t.checked; B().render(); return true; }
     return false;
   }
