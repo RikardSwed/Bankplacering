@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2440,516],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1404],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,1984],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2440,1470],"logg-handelser":[2448,1116],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790],"logg-obsidian":[2372,1026],"logg-obsidian-elev":[2448,460],"logg-trappa":[2440,498],"logg-trappa-regler":[2440,632],"logg-elevlista":[2440,2600],"gr-skjut-fram":[1120,1260],"logg-uppmarksamma":[2440,562],"logg-mote-utskrift":[1800,2500],"hem-kopia":[2440,320],"logg-sakerhetskopia":[2440,966],"logg-mote":[1144,1192]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2440,516],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1496],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,2052],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2440,1470],"logg-handelser":[2448,1116],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790],"logg-obsidian":[2372,1026],"logg-obsidian-elev":[2448,460],"logg-trappa":[2440,498],"logg-trappa-regler":[2440,632],"logg-elevlista":[2440,2600],"gr-skjut-fram":[1120,1260],"logg-uppmarksamma":[2440,562],"logg-mote-utskrift":[1800,2500],"hem-kopia":[2440,320],"logg-sakerhetskopia":[2440,966],"logg-mote":[1144,1192],"resultat-falt":[2440,983],"resultat-kontroll":[2440,1298]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -616,6 +616,37 @@ Noah, k, med!: en kille</pre>
         <h3 id="g-logg-data">Var sparas loggen?</h3>
         <p>Elevloggen sparas <b>bara i webbläsaren på din dator</b>, som resten av appen – inget skickas någonstans. Den ingår i den automatiska säkerhetskopian i valvet och i säkerhetskopian under <b>Data</b>. Under ⚙️ Inställningar kan du också ladda ner bara elevloggen. Spara kopior på ett säkert ställe: de innehåller anteckningar om eleverna.</p>
         ${tip('Elevloggen är för dina egna minnesanteckningar. Följ skolans rutiner för sådant som ska dokumenteras eller rapporteras vidare.', 'warn')}`
+    },
+    {
+      id: 'g-resultat', icon: '📊', title: 'Resultat från Trelson', lead: 'Klistra in provresultat – appen skriver poängen i elevernas filer i Obsidian.',
+      body: () => `
+        <p>Under <b>📊 Resultat</b> klistrar du in resultatlistan från Trelson. Appen hittar eleverna och poängen och skriver poängen som ett fält i varje elevs fil i Obsidian, till exempel <code>Läxa 5 max 14: 9</code>. Sedan syns resultaten i dina Bases som vanligt. Allt sker här på datorn.</p>
+        ${tip('Det här kräver att ditt Obsidian-valv är kopplat och att klassen är kopplad till elevfilerna – se <a href="#" data-gjump="g-logg-obsidian">Koppla till Obsidian</a>.')}
+        <h3>1. Klistra in</h3>
+        <p>Markera listan i Trelson, kopiera och klistra in i rutan. Det gör inget om det följer med extra text som "Feedback publicerad", "Sök" eller "Öppnad …". Appen letar bara efter elevernas tre rader: namn med klass, e-post och poäng som <code>5/14</code>. Texten läses in direkt när du klistrar in, annars trycker du <b>Läs in</b>.</p>
+        <h3>2. Klass och fält</h3>
+        <p>Appen väljer klassen utifrån klassen i Trelson (t.ex. 7B). Den läser vilka fält som redan finns i elevfilerna och föreslår <b>nästa nummer i serien</b> – finns <code>Läxa 1</code>–<code>Läxa 4</code> blir förslaget <code>Läxa 5 max 14</code>, där max hämtas från Trelson. Stor eller liten bokstav följer det senaste fältet. Byt serie i listan eller skriv ett eget namn.</p>
+        ${fig('resultat-falt', 'Appen har hittat klassen och föreslår nästa fält.')}
+        <h3>3. Kontrollera</h3>
+        <p>Tabellen visar varje elev från Trelson, vem det är i appen, poängen och vad som står i filen nu:</p>
+        <ul>
+          <li><b>Nytt fält</b> – fältet finns inte i filen och läggs till direkt efter det sista fältet i samma serie.</li>
+          <li><b>Ändras</b> – fältet finns redan med ett annat värde, som skrivs över.</li>
+          <li><b>Finns redan</b> – samma värde finns redan, inget skrivs.</li>
+          <li><b>gissad</b> – bara förnamnet stämde. Kontrollera att det är rätt elev.</li>
+          <li><b>Välj elev</b> – appen känner inte igen namnet. Välj rätt elev, eller <i>Hoppa över</i>.</li>
+        </ul>
+        <p>Första gången kopplas eleverna ihop på namnet. Sedan kommer appen ihåg elevernas e-post från Trelson, så att de känns igen direkt nästa gång – även om du kallar dem något annat i appen.</p>
+        <p>Under <b>Saknar resultat</b> ser du vilka i klassen som inte finns i listan från Trelson, alltså inte har gjort provet. Tryck <b>📋 Kopiera namnen</b> om du vill klistra in dem någon annanstans.</p>
+        ${fig('resultat-kontroll', 'Kontrollera och skriv.')}
+        <h3>4. Skriv till Obsidian</h3>
+        <p><b>Stäng Obsidian helt</b>, bocka i <i>Obsidian är stängt</i> och tryck <b>Skriv</b>. Så här gör appen:</p>
+        <ul>
+          <li>Den sparar först en kopia av varje elevfil i <code>Elevloggar/Säkerhetskopior/elevfiler/&lt;datum tid&gt;/</code>. Kopiorna slutar på <code>.md.bak</code>, så att Obsidian inte läser in dem som elever. Behöver du en kopia: döp om den så att den slutar på <code>.md</code> igen.</li>
+          <li>Den ändrar <b>bara</b> raden för fältet. Allt annat i filen lämnas som det är.</li>
+          <li>Poängen skrivs som ett tal, och fältet får typen <i>Number</i> i Obsidian (i <code>.obsidian/types.json</code>) om det inte redan har en typ.</li>
+        </ul>
+        ${tip('Varför stänga Obsidian? Obsidian håller öppna filer och listan med fälttyper i minnet och kan spara över det appen just har skrivit.', 'warn')}`
     },
     {
       id: 'g-data', icon: '🗂️', title: 'Säkerhetskopia och flera datorer', lead: 'Var allt sparas och hur du flyttar det.',

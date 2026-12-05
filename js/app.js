@@ -6,8 +6,12 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.8.0';
+  const APP_VERSION = '2.9.0';
   const CHANGELOG = [
+    { v: '2.9.0', date: '2026-12-05', items: [
+      'Ny del: <b>📊 Resultat</b>. Klistra in resultatlistan från Trelson – appen hittar eleverna och poängen, föreslår nästa fält i serien (t.ex. <i>Läxa 5 max 14</i>) och skriver poängen i elevernas filer i Obsidian, efter förhandsgranskning och med en kopia av varje fil först.',
+      'Resultat: visar vilka i klassen som saknar resultat, och kommer ihåg elevernas e-post från Trelson så att de känns igen direkt nästa gång.'
+    ] },
     { v: '2.8.0', date: '2026-12-03', items: [
       '<b>Automatisk säkerhetskopia</b> av allt – också elevloggen – i <i>Elevloggar/Säkerhetskopior</i> i ditt Obsidian-valv. En fil per dag, de senaste 14 dagarna sparas. Hemskärmen visar när den senaste sparades, och under 📓 Obsidian kan du återställa.',
       'Data: säkerhetskopian du laddar ner innehåller nu också elevloggen.',
@@ -363,6 +367,7 @@
       <div class="home-grid">
         ${tile('elevlogg', '📝', 'Elevlogg', 'Skriv upp vad som händer under lektionen – positivt och negativt – och se mönster per elev, klass och vecka.',
           sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}${sum.ladder ? `<i class="warn">📶 ${sum.ladder} förslag från trappan</i>` : ''}${sum.attn ? `<i class="sun">☀️ ${sum.attn} med bara negativt</i>` : ''}</span>` : '')}
+        ${tile('resultat', '📊', 'Resultat', 'Klistra in provresultat från Trelson – appen skriver poängen i elevernas filer i Obsidian.', S.res && S.res.history && S.res.history[0] ? `<span class="ht-stats"><i>Senast: ${esc(S.res.history[0].key)}</i></span>` : '')}
         ${tile('lottning', '🎲', 'Bänkplacering', 'Lotta placeringar med önskemål, kön och platser i rummet.')}
         ${tile('grupprum', '🚪', 'Grupprum', 'Grupper, rumslottning och grupprumsplan för kommande veckor.')}
         ${tile('klasser', '👥', 'Klasser', 'Elever, önskemål och import från formulär.')}
@@ -381,7 +386,8 @@
     const grupprum = el => (window.Grupprum ? window.Grupprum.render(el) : renderLottning(el));
     const guider = el => (window.Guide ? window.Guide.render(el) : renderLottning(el));
     const elevlogg = el => (window.Elevlogg ? window.Elevlogg.render(el) : renderHome(el));
-    ({ hem: renderHome, elevlogg, lottning: renderLottning, grupprum, guider, klasser: renderKlasser, klassrum: renderKlassrum, sparade: renderSparade, data: renderData }[ui.tab] || renderLottning)(v);
+    const resultat = el => (window.Resultat ? window.Resultat.render(el) : renderHome(el));
+    ({ hem: renderHome, elevlogg, resultat, lottning: renderLottning, grupprum, guider, klasser: renderKlasser, klassrum: renderKlassrum, sparade: renderSparade, data: renderData }[ui.tab] || renderLottning)(v);
     v.querySelectorAll('details[data-keep]').forEach(d => d.addEventListener('toggle', () => {
       if (d.dataset.keep === 'add') ui.addOpen = d.open;
       if (d.dataset.keep === 'syntax') ui.syntaxOpen = d.open;
@@ -1462,6 +1468,7 @@ Saga, t, med: Alva; en tjej</pre>
     const go = t.closest('[data-go]');
     if (go) { ui.tab = go.dataset.go; render(); window.scrollTo(0, 0); return; }
     if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onClick(e)) return;
+    if (ui.tab === 'resultat' && window.Resultat && window.Resultat.onClick(e)) return;
     if (ui.tab === 'grupprum' && window.Grupprum && window.Grupprum.onClick(e)) return;
     if (ui.tab === 'guider' && window.Guide && window.Guide.onClick(e)) return;
     const act = t.closest('[data-action]');
@@ -1568,6 +1575,7 @@ Saga, t, med: Alva; en tjej</pre>
   function onChange(e) {
     const t = e.target;
     if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onChange(e)) return;
+    if (ui.tab === 'resultat' && window.Resultat && window.Resultat.onChange(e)) return;
     if (ui.tab === 'grupprum' && window.Grupprum && window.Grupprum.onChange(e)) return;
     if (t.matches('[data-field]')) {
       const c = ensureCurrent(), f = t.dataset.field;

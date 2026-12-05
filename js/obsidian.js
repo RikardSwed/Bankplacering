@@ -1,5 +1,6 @@
 /* Koppling till ett Obsidian-valv på datorn (Chrome/Edge: File System Access).
-   - Läser elevfiler (typ: elev) – skriver ALDRIG i dem.
+   - Läser elevfiler (typ: elev). Skriver bara i dem från Resultat-delen – ett fält i taget, efter förhandsgranskning,
+     och med en kopia av filen först (vault.backupStudentFile).
    - Skriver egna loggfiler (typ: elevlogg) i en egen mapp i valvet.
    - Känsliga fält (personnummer, diagnoser, kontaktuppgifter, betyg) läses inte in om de inte valts. */
 (function () {
@@ -633,8 +634,40 @@
     return false;
   }
 
+  // ---------- Skriva i elevfiler (Resultat) ----------
+  // Används bara av Resultat-delen, som först tar en kopia av filen. Kopiorna får ändelsen .md.bak
+  // så att Obsidian inte läser in dem som elevfiler.
+  async function writeText(path, text) {
+    const fh = await fileAt(path);
+    const w = await fh.createWritable();
+    await w.write(text); await w.close();
+  }
+  async function backupStudentFile(stamp, path, text) {
+    const d = await (await backupDir()).getDirectoryHandle('elevfiler', { create: true });
+    const d2 = await d.getDirectoryHandle(stamp, { create: true });
+    const name = path.replace(/\.md$/i, '').replace(/[\\/:*?"<>|]/g, ' - ') + '.md.bak';
+    const fh = await d2.getFileHandle(name, { create: true });
+    const w = await fh.createWritable(); await w.write(text); await w.close();
+    return `${cfg().folder || 'Elevloggar'}/${bkName()}/elevfiler/${stamp}`;
+  }
+  async function readTypes() {
+    try { const d = await root.getDirectoryHandle('.obsidian'); return await (await (await d.getFileHandle('types.json')).getFile()).text(); }
+    catch (e) { return null; }
+  }
+  async function writeTypes(text) {
+    const d = await root.getDirectoryHandle('.obsidian');
+    const fh = await d.getFileHandle('types.json', { create: true });
+    const w = await fh.createWritable(); await w.write(text); await w.close();
+  }
+  const vault = {
+    ok: () => !!root && perm === 'granted', connected: () => !!root,
+    linkOf: sid => cfg().links[sid] || null, baseName,
+    readText: async path => (await (await fileAt(path)).getFile()).text(),
+    writeText, backupStudentFile, readTypes, writeTypes
+  };
+
   window.Obsidian = {
-    init, renderTab, onClick, onChange, fieldsFor, openLink, markDirty, parseFrontmatter,
+    init, renderTab, onClick, onChange, fieldsFor, openLink, markDirty, parseFrontmatter, vault,
     linked: id => !!cfg().links[id], status: () => ({ root: !!root, perm, name: root && root.name }),
     changed, backupStatus, writeBackup, reconnect, listBackups,
     _useHandle: useHandle
