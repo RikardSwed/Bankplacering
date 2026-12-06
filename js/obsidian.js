@@ -357,7 +357,7 @@
   function backupIfPending(force) { if (force || pendingBk() || !meta().lastAt) schedule(1500); }
   function backupData() {
     const E = window.Elevlogg;
-    return { app: 'bankplacering-backup', version: 1, appVersion: B().APP_VERSION, created: new Date().toISOString(), state: B().S, entries: E ? E._entries() : [] };
+    return { app: 'bankplacering-backup', version: 1, appVersion: B().APP_VERSION, created: new Date().toISOString(), state: B().S, entries: E ? E._entries() : [], bedomning: window.Bedomning ? window.Bedomning._all() : [] };
   }
   async function backupDir() {
     const d = await root.getDirectoryHandle(cfg().folder || 'Elevloggar', { create: true });
@@ -418,6 +418,7 @@
     await writeBackup(`fore-aterstallning-${isoDay(now)}-${pad2(now.getHours())}${pad2(now.getMinutes())}.json`);
     B().replaceState(d.state);
     if (window.Elevlogg && Array.isArray(d.entries)) await window.Elevlogg.replaceAll(d.entries);
+    if (window.Bedomning && Array.isArray(d.bedomning)) await window.Bedomning.replaceAll(d.bedomning);
     render(); flush(true);
     toast(`Återställt till ${when}.`);
     return true;

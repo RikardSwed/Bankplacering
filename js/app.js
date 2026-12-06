@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '2.9.1';
+  const APP_VERSION = '3.0.0';
   const CHANGELOG = [
+    { v: '3.0.0', date: '2026-12-05', items: [
+      'Ny del: <b>📝 Bedömning</b> (omgång 1). Skapa en uppgift, läs in elevtexter från Trelson (kopiera ur PDF:en), enstaka texter eller Word- och zip-filer från Google Drive. Appen anonymiserar texterna – namn, smeknamn och känsliga meningar – och gör ett paket att klistra in hos Claude. Nyckeln mellan kod och elev stannar på datorn.',
+      'Bedömning: dina frågor i elevernas dokument känns igen och skickas som markeringar, och radbrytningar från PDF:en lagas.',
+      'Säkerhetskopian innehåller nu också bedömningsuppgifterna.'
+    ] },
     { v: '2.9.1', date: '2026-12-05', items: [
       'Resultat: <b>🔗 Koppla till …</b> när en elev inte är kopplad till sin elevfil – appen hittar filen med samma namn som i Trelson.',
       'Resultat: elever som har bytt klass hittas ändå, på e-post eller hela namnet, och poängen skrivs i deras vanliga elevfil. Listan att välja elev i visar också andra klasser.'
@@ -372,6 +377,7 @@
         ${tile('elevlogg', '📝', 'Elevlogg', 'Skriv upp vad som händer under lektionen – positivt och negativt – och se mönster per elev, klass och vecka.',
           sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}${sum.ladder ? `<i class="warn">📶 ${sum.ladder} förslag från trappan</i>` : ''}${sum.attn ? `<i class="sun">☀️ ${sum.attn} med bara negativt</i>` : ''}</span>` : '')}
         ${tile('resultat', '📊', 'Resultat', 'Klistra in provresultat från Trelson – appen skriver poängen i elevernas filer i Obsidian.', S.res && S.res.history && S.res.history[0] ? `<span class="ht-stats"><i>Senast: ${esc(S.res.history[0].key)}</i></span>` : '')}
+        ${tile('bedomning', '📝', 'Bedömning', 'Elevtexter anonymiseras här och bedöms av Claude – svaret tillbaka till Obsidian.', '')}
         ${tile('lottning', '🎲', 'Bänkplacering', 'Lotta placeringar med önskemål, kön och platser i rummet.')}
         ${tile('grupprum', '🚪', 'Grupprum', 'Grupper, rumslottning och grupprumsplan för kommande veckor.')}
         ${tile('klasser', '👥', 'Klasser', 'Elever, önskemål och import från formulär.')}
@@ -391,7 +397,8 @@
     const guider = el => (window.Guide ? window.Guide.render(el) : renderLottning(el));
     const elevlogg = el => (window.Elevlogg ? window.Elevlogg.render(el) : renderHome(el));
     const resultat = el => (window.Resultat ? window.Resultat.render(el) : renderHome(el));
-    ({ hem: renderHome, elevlogg, resultat, lottning: renderLottning, grupprum, guider, klasser: renderKlasser, klassrum: renderKlassrum, sparade: renderSparade, data: renderData }[ui.tab] || renderLottning)(v);
+    const bedomning = el => (window.Bedomning ? window.Bedomning.render(el) : renderHome(el));
+    ({ hem: renderHome, elevlogg, resultat, bedomning, lottning: renderLottning, grupprum, guider, klasser: renderKlasser, klassrum: renderKlassrum, sparade: renderSparade, data: renderData }[ui.tab] || renderLottning)(v);
     v.querySelectorAll('details[data-keep]').forEach(d => d.addEventListener('toggle', () => {
       if (d.dataset.keep === 'add') ui.addOpen = d.open;
       if (d.dataset.keep === 'syntax') ui.syntaxOpen = d.open;
@@ -1445,7 +1452,7 @@ Saga, t, med: Alva; en tjej</pre>
     },
     'export': () => {
       const E = window.Elevlogg;
-      const data = { app: 'bankplacering-backup', version: 1, appVersion: APP_VERSION, created: new Date().toISOString(), state: S, entries: E ? E._entries() : [] };
+      const data = { app: 'bankplacering-backup', version: 1, appVersion: APP_VERSION, created: new Date().toISOString(), state: S, entries: E ? E._entries() : [], bedomning: window.Bedomning ? window.Bedomning._all() : [] };
       const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1473,6 +1480,7 @@ Saga, t, med: Alva; en tjej</pre>
     if (go) { ui.tab = go.dataset.go; render(); window.scrollTo(0, 0); return; }
     if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onClick(e)) return;
     if (ui.tab === 'resultat' && window.Resultat && window.Resultat.onClick(e)) return;
+    if (ui.tab === 'bedomning' && window.Bedomning && window.Bedomning.onClick(e)) return;
     if (ui.tab === 'grupprum' && window.Grupprum && window.Grupprum.onClick(e)) return;
     if (ui.tab === 'guider' && window.Guide && window.Guide.onClick(e)) return;
     const act = t.closest('[data-action]');
@@ -1580,6 +1588,7 @@ Saga, t, med: Alva; en tjej</pre>
     const t = e.target;
     if (ui.tab === 'elevlogg' && window.Elevlogg && window.Elevlogg.onChange(e)) return;
     if (ui.tab === 'resultat' && window.Resultat && window.Resultat.onChange(e)) return;
+    if (ui.tab === 'bedomning' && window.Bedomning && window.Bedomning.onChange(e)) return;
     if (ui.tab === 'grupprum' && window.Grupprum && window.Grupprum.onChange(e)) return;
     if (t.matches('[data-field]')) {
       const c = ensureCurrent(), f = t.dataset.field;
@@ -1651,6 +1660,7 @@ Saga, t, med: Alva; en tjej</pre>
           if (!confirm(full ? 'Ersätta all data i appen – också elevloggen – med innehållet i filen?' : 'Ersätta all data i appen med innehållet i filen?')) return;
           S = normalize(d);
           if (full && E) await E.replaceAll(raw.entries || []);
+          if (full && window.Bedomning && Array.isArray(raw.bedomning)) await window.Bedomning.replaceAll(raw.bedomning);
         } else {
           if (full && E) { const have = new Set(E._entries().map(x => x.id)); const add = (raw.entries || []).filter(x => x && x.id && !have.has(x.id)); if (add.length) await E.replaceAll(E._entries().concat(add)); }
           ['rooms', 'classes', 'results'].forEach(key => {
