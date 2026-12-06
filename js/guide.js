@@ -6,7 +6,7 @@ window.Guide = (() => {
   'use strict';
 
   // Bildernas mått, så att sidan inte hoppar när bilderna laddas
-  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2440,516],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1496],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,2052],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2440,1470],"logg-handelser":[2448,1116],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790],"logg-obsidian":[2372,1026],"logg-obsidian-elev":[2448,460],"logg-trappa":[2440,498],"logg-trappa-regler":[2440,632],"logg-elevlista":[2440,2600],"gr-skjut-fram":[1120,1260],"logg-uppmarksamma":[2440,562],"logg-mote-utskrift":[1800,2500],"hem-kopia":[2440,320],"logg-sakerhetskopia":[2440,966],"logg-mote":[1144,1192],"resultat-falt":[2440,983],"resultat-kontroll":[2440,1298],"resultat-koppla":[2440,1065],"bed-uppgift":[2440,1129],"bed-texter":[2440,2315],"bed-paket":[2440,1031]};
+  const SIZES = {"import-elevsvar":[2320,644],"import-kolumner-gissade":[2320,424],"klass-att-granska":[1856,568],"data":[2440,516],"flytta-dialog":[1128,616],"flytta-info":[2448,186],"flytta-karta":[2448,1530],"gr-flaggor":[2380,782],"gr-grupper":[2388,790],"gr-historik":[2380,714],"gr-karta":[2380,1034],"gr-platser":[2448,402],"gr-resultat":[2448,900],"gr-schema":[2388,796],"gr-verktyg":[2388,188],"import-formular":[2408,2886],"klass-att-reda-ut":[1896,596],"klasser-import-forhand":[2408,1996],"klasser-import":[1888,1970],"klasser-lagg-till":[1888,632],"klasser-lista":[1896,1496],"klasser-onskemal":[1128,1758],"klasser-plats-rad":[1872,124],"klasser-plats-strikt":[1128,1030],"klasser-plats":[1128,1030],"klasser-rangordna":[1128,2052],"klasser-sitta-sjalv":[1128,1758],"klassrum-grupprum":[1888,512],"klassrum-mall":[1888,308],"klassrum-rita":[1896,1444],"klassrum-zoner":[1896,1130],"lottning-karta":[2448,1274],"lottning-kontroller":[2448,606],"lottning-rapport":[2448,438],"lottning-spara":[2448,176],"sparade":[2448,478],"uppdateringar":[1128,1538],"import-reda-ut-direkt":[2320,684],"import-ratta-namn":[2320,542],"import-gula-namn":[1120,560],"gr-plan":[2388,1356],"gr-registrera":[1120,1156],"gr-veckor":[2380,1032],"gr-lektioner":[2380,1032],"hem":[2448,726],"logg-handelse":[1600,1800],"logg-klass":[2448,1610],"logg-lektion":[2448,1264],"logg-vecka":[2440,1470],"logg-handelser":[2448,1116],"logg-handelse-detalj":[2448,2034],"logg-relationer":[2380,2088],"logg-relation":[2448,790],"logg-obsidian":[2372,1026],"logg-obsidian-elev":[2448,460],"logg-trappa":[2440,498],"logg-trappa-regler":[2440,632],"logg-elevlista":[2440,2600],"gr-skjut-fram":[1120,1260],"logg-uppmarksamma":[2440,562],"logg-mote-utskrift":[1800,2500],"hem-kopia":[2440,320],"logg-sakerhetskopia":[2440,966],"logg-mote":[1144,1192],"resultat-falt":[2440,983],"resultat-kontroll":[2440,1298],"resultat-koppla":[2440,1065],"bed-uppgift":[2440,1129],"bed-texter":[2440,2315],"bed-paket":[2440,1031],"bed-svar":[2440,1800],"bed-skriv":[2440,950]};
   const fig = (file, caption) =>
     `<figure class="gfig ${(SIZES[file] || [9999])[0] < 1300 ? 'narrow' : ''}"><img src="img/guide/${file}.jpg" width="${(SIZES[file] || [0])[0]}" height="${(SIZES[file] || [0, 0])[1]}" alt="${caption.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}" loading="lazy" data-zoom><figcaption>${caption}</figcaption></figure>`;
   const steps = items => `<ol class="gsteps">${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
@@ -657,7 +657,7 @@ Noah, k, med!: en kille</pre>
       id: 'g-bedomning', icon: '📝', title: 'Bedömning av elevtexter', lead: 'Anonymisera elevtexter och få dem bedömda av Claude – nyckeln stannar på datorn.',
       body: () => `
         <p>Under <b>📝 Bedömning</b> samlar du elevtexter för en uppgift, anonymiserar dem och gör ett <b>paket</b> som du klistrar in hos Claude. Paketet innehåller inga namn, ingen klass och ingen e-post, bara koder (T01, T02 …). Vilken elev som har vilken kod vet bara appen, och texterna sparas bara i den här webbläsaren. De ingår i säkerhetskopian.</p>
-        ${tip('Omgång 1 av bedömningen finns nu: uppgift, texter, anonymisering och paket. Att klistra in Claudes svar och skriva bedömningarna till Obsidian kommer i nästa version.')}
+
         <h3>1. Uppgift</h3>
         <p>Tryck <b>+ Ny uppgift</b>. Ge den ett namn, välj klass och kontrollera årskurs och termin. Appen gissar utifrån klassens namn och datumet, och terminen styr den glidande bedömningsskalan från åk 6 till åk 9. Klistra in <b>uppgiftsbeskrivningen</b>, alltså det eleverna fick. Den följer med till Claude och hjälper appen att känna igen dina frågor i elevernas dokument. Välj sedan vad du vill ha tillbaka: betyg och nivå (1–10), elevfeedback (<i>Kort</i>, <i>Utökad</i>, <i>Per område</i>, <i>Fokus</i> eller eget antal), lärarkommentar och klassanalys.</p>
         ${fig('bed-uppgift', 'Uppgiften och vad du vill ha tillbaka.')}
@@ -675,11 +675,32 @@ Noah, k, med!: en kille</pre>
         <ul>
           <li><b>Klicka på ett ord</b> för att byta: [Name] → [Place] → [Other] → behåll. Valet gäller ordet i alla texter i uppgiften.</li>
           <li><b>Ord som alltid ska bytas:</b> skriv dem i rutan, till exempel en ort.</li>
-          <li><b>Känsliga meningar</b> (diagnoser, sjukdom, dödsfall, skilsmässa och liknande) markeras röda och tas bort ur paketet. Tryck <b>Behåll</b> om meningen ska följa med.</li>
+          <li><b>Ord som alltid ska bytas, i alla uppgifter:</b> skolan, kommunen och byarna runt omkring. Lägg till dem i den andra rutan, så byts de ut med stor eller liten bokstav i alla uppgifter framöver. Skolans namn från Trelson (t.ex. <i>Ölyckeskolan</i> och <i>ölycke</i>) läggs till automatiskt.</li>
+          <li><b>Känsliga meningar</b> (diagnoser, sjukdom, dödsfall, skilsmässa och liknande, även felstavade) markeras röda och tas bort ur paketet. Tryck <b>Behåll</b> om meningen ska följa med.</li>
         </ul>
         <h3>4. Paket till Claude</h3>
         <p>Tryck <b>📋 Kopiera</b> och klistra in i en chatt med Claude. Paketet innehåller bedömningsprinciperna, årskursen, uppgiften, din beställning, svarsformatet och texterna. Har du många texter delas de upp i flera paket, som du klistrar in i samma chatt, i ordning.</p>
-        ${fig('bed-paket', 'Paketet – visa det gärna innan du kopierar.')}`
+        ${fig('bed-paket', 'Paketet – visa det gärna innan du kopierar.')}
+        <h3>5. Claudes svar</h3>
+        <p>Kopiera Claudes svar, från <code>=== T01 ===</code> till slutet, och klistra in under <b>5. Claudes svar</b>. Appen kopplar varje kod till rätt elev med nyckeln och sparar svaret i uppgiften. Har du flera paket klistrar du in svaren efter varandra.</p>
+        <p>Varje elev får en rad med betyg, <b>nivå</b> (1–10, betyget med skikt för årskursen) och de fyra <b>delpoängen</b> (0 = under E, 1 = E, 2 = C, 3 = A):</p>
+        <ul>
+          <li><b>Content</b> – innehåll och uppgift: svarar eleven på uppgiften och utvecklas innehållet?</li>
+          <li><b>Structure</b> – struktur och sammanhang: textform, stycken och bindeord.</li>
+          <li><b>Sentences</b> – meningsbyggnad och grammatik.</li>
+          <li><b>Words</b> – ordförråd och stavning.</li>
+        </ul>
+        <p>Fäll ut en rad för att läsa och <b>ändra</b> feedbacken, motiveringen och lärarkommentaren. Ändra betyg eller poäng direkt på raden. Det du ändrar är det som skrivs till Obsidian. <b>📋 Feedback</b> kopierar feedbacken till eleven, så att du kan klistra in den i t.ex. Classroom.</p>
+        ${fig('bed-svar', 'Granska och ändra innan du skriver till Obsidian.')}
+        <h3>6. Skriv till Obsidian</h3>
+        <ul>
+          <li><b>En bedömningsfil per elev</b> i <code>Bedömningar/&lt;uppgiften&gt;/</code>, med betyg, nivå, delpoäng och <i>Färdighet åk 9</i> som fält, en länk till eleven, och feedback, motivering, lärarkommentar och elevens text. Där finns historiken: i Bases kan du filtrera på en elev och se alla texter, eller på en uppgift och se hela klassen.</li>
+          <li><b>I elevfilen:</b> fältet <i>Text – &lt;uppgiften&gt;</i> med nivån, så att alla texter syns som kolumner bredvid läxorna. Och profilfälten <i>Skriv content / structure / sentences / words</i>, som alltid visar delpoängen från den senaste texten.</li>
+          <li><b>Klassanalysen</b> som en egen fil i samma mapp, med koderna utbytta mot elevernas namn.</li>
+        </ul>
+        ${fig('bed-skriv', 'Inställningar för skrivningen.')}
+        ${tip('Precis som för resultaten: stäng Obsidian helt innan du skriver. Appen tar en kopia av varje fil den ändrar, och ändrar bara de fält som står ovan i elevfilerna. Elever som inte är kopplade till en elevfil får bara bedömningsfilen.', 'warn')}
+        <p><b>Färdighet åk 9</b> är samma text placerad på åk 9-skalan, utan glidande skala. Ett C i åk 7 och ett C i åk 8 ser lika ut som betyg, men färdigheten visar om eleven faktiskt har blivit bättre.</p>`
     },
     {
       id: 'g-data', icon: '🗂️', title: 'Säkerhetskopia och flera datorer', lead: 'Var allt sparas och hur du flyttar det.',

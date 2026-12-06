@@ -660,8 +660,17 @@
     const fh = await d.getFileHandle('types.json', { create: true });
     const w = await fh.createWritable(); await w.write(text); await w.close();
   }
+  // Skriver en fil som appen själv äger (t.ex. en bedömningsfil) – skapar mappar vid behov
+  async function writeNew(path, text) {
+    const parts = path.split('/');
+    let d = root;
+    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+    const fh = await d.getFileHandle(parts[parts.length - 1], { create: true });
+    const w = await fh.createWritable(); await w.write(text); await w.close();
+  }
+  async function readIfExists(path) { try { return await (await (await fileAt(path)).getFile()).text(); } catch (e) { return null; } }
   const vault = {
-    ok: () => !!root && perm === 'granted', connected: () => !!root,
+    ok: () => !!root && perm === 'granted', connected: () => !!root, writeNew, readIfExists,
     linkOf: sid => cfg().links[sid] || null, baseName,
     readText: async path => (await (await fileAt(path)).getFile()).text(),
     writeText, backupStudentFile, readTypes, writeTypes,

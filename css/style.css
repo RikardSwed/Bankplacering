@@ -979,3 +979,14 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .muted-card { opacity: .75; }
 .bed .field { margin-top: 8px; display: block; }
 .bed .an-q { display: block; width: fit-content; }
+
+/* v3.1 – Bedömning omgång 2 */
+.bed-rev { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.bed-revrow { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.bed-revrow > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; cursor: pointer; }
+.bed-revrow > summary .code { font-weight: 700; font-family: ui-monospace, Consolas, monospace; background: #eef3f1; padding: 2px 8px; border-radius: 6px; }
+.bed-revrow .rev-name { min-width: 150px; font-weight: 600; }
+.bed-revrow .rev-areas { display: flex; gap: 8px; flex-wrap: wrap; }
+.bed-revrow .numin.tiny { width: 44px; }
+.bed-revbody { padding: 8px 14px 14px; border-top: 1px solid var(--line); }
+.bed-revbody textarea { width: 100%; }

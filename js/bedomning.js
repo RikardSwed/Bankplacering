@@ -37,6 +37,16 @@
     await new Promise(res => { const tx = db.transaction(STORE, 'readwrite'); const os = tx.objectStore(STORE); os.clear(); tasks.forEach(t => os.put(t)); tx.oncomplete = res; tx.onerror = res; });
   }
   const cur = () => tasks.find(t => t.id === st.taskId) || null;
+  // Inställningar som gäller alla uppgifter (sparas med appens data)
+  function cfgB() {
+    const S = B().S;
+    if (!S.bed) S.bed = { folder: 'Bedömningar', always: {} };
+    S.bed.always = S.bed.always || {};
+    S.bed.folder = S.bed.folder || 'Bedömningar';
+    return S.bed;
+  }
+  const PROFILE = [['content', 'Skriv content', 'Content & task'], ['structure', 'Skriv structure', 'Structure & flow'], ['sentences', 'Skriv sentences', 'Sentences & grammar'], ['words', 'Skriv words', 'Words & spelling']];
+  const GRADES = ['F', 'E', 'D', 'C', 'B', 'A'];
   const klassOf = t => B().S.classes.find(k => k.id === t.classId) || null;
   const studentOf = sid => { for (const k of B().S.classes) { const s = k.students.find(x => x.id === sid); if (s) return s; } return null; };
 
@@ -66,7 +76,7 @@
     const t = {
       id: B().uid(), created: new Date().toISOString(), name: '', classId: k ? k.id : null, stage: guessStage(k), textType: '', instruction: '', focus: '',
       order: { grade: true, level: true, studentFb: 'kort', strengths: 2, improve: 1, quotes: true, example: true, studentLang: 'engelska', teacher: true, klass: true },
-      subs: [], questions: [], anon: { replace: {}, keep: {}, sentKeep: {}, sentDrop: {} }, perPackage: 10, sent: {}
+      subs: [], questions: [], anon: { replace: {}, keep: {}, sentKeep: {}, sentDrop: {} }, perPackage: 30, sent: {}, fieldName: ''
     };
     tasks.unshift(t); st.taskId = t.id; persist(t);
     return t;
@@ -82,7 +92,8 @@
     s = s.replace(/<[^>]*>/, '').trim();
     const toks = s.split(/\s+/);
     const ci = toks.findIndex((t, i) => i > 0 && CLASS_TOK.test(t));
-    return { name: ci > 0 ? toks.slice(0, ci).join(' ') : s, klass: ci > 0 ? toks[ci] : '', email };
+    const school = ci > 0 && toks[ci + 1] && !/^\d/.test(toks[ci + 1]) ? toks[ci + 1] : '';
+    return { name: ci > 0 ? toks.slice(0, ci).join(' ') : s, klass: ci > 0 ? toks[ci] : '', email, school };
   }
   // Trelson-PDF: varje sida börjar med ett huvud (Uppgift/Lärare/Elev/…). Sidor med samma elev slås ihop.
   function parseTrelson(raw) {
@@ -102,6 +113,7 @@
         if (head['Lärare'] && !parseTrelson.teacher) parseTrelson.teacher = head['Lärare'].split(/\s+/)[0];
         const key = { name: ev.name.toLowerCase(), date: head['Inlämningsdatum'] || '', email: ev.email };
         const same = curSub && (curSub.key.name === key.name || (key.date && curSub.key.date === key.date) || (key.email && curSub.key.email === key.email));
+        if (ev.school) (parseTrelson.schools = parseTrelson.schools || new Set()).add(ev.school);
         if (!same) { curSub = { source: 'trelson', name: ev.name, klass: ev.klass, email: ev.email, key, words: +(((head.Ord || '').match(/\d+/) || [])[0] || 0), lines: [] }; subs.push(curSub); }
         page = [];
         i = j - 1; continue;
@@ -224,11 +236,22 @@
     const maxLen = Math.max(40, ...subs.flatMap(s => (s.rawLines || []).map(l => l.length)));
     // Frågor numreras i den ordning de först dyker upp
     const qByKey = new Map((t.questions || []).map(q => [q.key, q]));
+    // Frågor ur uppgiftsbeskrivningen (numrerade rader), så att halva frågor kan kännas igen
+    const instrQs = [];
+    String(t.instruction || '').split(/\n/).filter(l => l.trim()).forEach(l => { if (/^\s*\d{1,2}\.\s/.test(l) || !instrQs.length) instrQs.push({ first: l.trim(), text: l.trim() }); else instrQs[instrQs.length - 1].text += ' ' + l.trim(); });
+    const full = q => norm(q.text).replace(/\.{3,}$/, '');
     const qList = [];
     // En fråga känns igen på sin första rad (svaret kan ha skrivits in mitt i frågan)
     const qFor = (text, first) => {
       let key = norm(first || text);
       if (!qByKey.has(key) && key.length >= 20) { const k2 = [...qByKey.keys()].find(k => k.length >= 20 && (k.startsWith(key) || key.startsWith(k))); if (k2) key = k2; }
+      if (!qByKey.has(key)) {
+        // en bit av en fråga vi redan känner till (t.ex. fortsättningen på en fråga som eleven ändrat i)
+        const nt = norm(text).replace(/\.{3,}$/, '');
+        const hit = [...qByKey.values()].find(q => nt.length >= 15 && full(q).includes(nt));
+        if (hit) key = hit.key;
+        else { const iq = nt.length >= 15 && instrQs.find(x => norm(x.text).includes(nt)); if (iq) { key = norm(iq.first); if (!qByKey.has(key)) { qByKey.set(key, { key, text: iq.text }); } } }
+      }
       let q = qByKey.get(key);
       if (!q) { q = { key, text: text.trim() }; qByKey.set(key, q); }
       else if (text.trim().length > q.text.length) q.text = text.trim();
@@ -241,6 +264,7 @@
       const flushQ = () => { if (qbuf) { out.push({ type: 'q', q: qFor(qbuf, qfirst) }); qbuf = null; } };
       (s.rawLines || []).forEach(rawL => {
         const line = rawL.replace(/\s+$/, '');
+        if (/^\s*\d{1,3}\s*$/.test(line)) return;   // ensamt sidnummer från PDF:en
         const n = norm(line);
         if (!n) { flushQ(); flushPara(); return; }
         let tplPart = null, rest = null;
@@ -296,7 +320,8 @@
   const SV_SET = new Set(SV_NAMES);
   const CAP_OK = new Set(['i', 'english', 'swedish', 'sweden', 'swede', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'christmas', 'easter', 'hello', 'hi', 'dear', 'mr', 'mrs', 'ms', 'ok', 'okay', 'tv', 'youtube', 'instagram', 'snapchat', 'tiktok', 'netflix', 'google', 'minecraft', 'fortnite', 'roblox', 'america', 'usa', 'uk', 'england', 'europe', 'god', 'internet']);
   const CUE = /(?:\bmy name is|\bmy name's|\bi am called|\bi'm called|\bcalled|\bnamed|\bhis name is|\bher name is|\bname is)\s+$/i;
-  const SENS = /\b(dyslexi\w*|dyslex\w*|adhd|add|autis\w*|asperger\w*|diagnos\w*|depress\w*|anxiety|ångest|panic attacks?|medicin\w*|medication|therap\w*|psycholog\w*|psykolog\w*|bup|cancer|diabet\w*|epileps\w*|died|dead|passed away|funeral|divorc\w*|skilda|separated|social services|socialtjänst\w*|abuse\w*|bullied|bullying|mobbad|self[- ]harm)\b/i;
+  // Känsliga ämnen – tål vanliga felstavningar (divoreced, dislexia, diagnoz …)
+  const SENS = /\b(d[iy]s+l[ae]?[xk]\w*|dyslex\w*|adhd|add|autis\w*|asperg\w*|diagno\w*|depres\w*|anx\w*|ångest|panic attacks?|medicin\w*|medicat\w*|therap\w*|terap\w*|psych\w*|psyk\w*|bup|cancer|diabet\w*|epile\w*|died|dead|death|passed away|funeral|begravning|di[vw][oa]r\w*|devorc\w*|skilda|skilsmässa|separated|social services|socialtj\w*|abus\w*|bullied|bullying|mobba\w*|self[- ]?harm|hospital|sjukhus)\b/i;
   const TOKEN = /\[[^\]]+\]|[A-Za-zÅÄÖåäöÉéÜüØøÆæ][A-Za-zÅÄÖåäöÉéÜüØøÆæ'’-]*/g;
   function nameIndex(t) {
     const k = klassOf(t); const roster = new Map();
@@ -325,6 +350,7 @@
       let kind = null, repl = null;
       if (A.keep[low]) kind = 'kept';
       else if (A.replace[low]) { kind = 'rep'; repl = A.replace[low]; }
+      else if (cfgB().always[low]) { kind = 'rep'; repl = cfgB().always[low]; }
       else if (roster.has(low) && (!AMBIG.has(low) || cap)) { kind = 'auto'; repl = '[Name]'; }
       else if (CUE.test(before) && low.length > 1 && !['a', 'an', 'the', 'not', 'is'].includes(low)) { kind = 'auto'; repl = '[Name]'; }
       else if (cap && /\b(brother|sister|cousin|friend|friends|mom|mum|dad|uncle|aunt|grandpa|grandma|boyfriend|girlfriend|named|called)\s+$/i.test(before) && !CAP_OK.has(low)) { kind = 'auto'; repl = '[Name]'; }
@@ -374,13 +400,16 @@
       if (tp.focusOnly) d += ` – bara inom fokus: ${t.focus || '(se fokus)'}`;
       L.push(`- **Elevfeedback** på ${o.studentLang || 'engelska'}, riktad direkt till eleven ("you"), enkel och personlig (inte AI-ton): ${d}.${o.quotes ? ' Citera kort ur elevens text.' : ''}${o.example ? ' Avsluta med *Next step*: en mening ur elevens text och en förbättrad version.' : ''}`);
     }
-    if (o.teacher) L.push('- **Lärarkommentar** på svenska: diagnos per område (0–3), vad eleven behöver, var bedömningen är osäker, och om något i texten bör lyftas med eleven.');
+    if (o.grade) L.push('- **Färdighet åk 9:** samma text placerad på åk 9-skalan (1–10, utan glidande skala) – för att kunna följa utvecklingen över åren.');
+    L.push('- **Områden:** 0–3 per område (0 = under E, 1 = E, 2 = C, 3 = A), bara på raden *Områden*.');
+    if (o.teacher) L.push('- **Lärarkommentar** på svenska, löptext utan siffror: vad eleven behöver, var bedömningen är osäker, och om något i texten bör lyftas med eleven.');
     if (o.klass) L.push('- **Klassanalys** efter sista paketet: fördelning av betyg, vanligaste utvecklingsområden och styrkor per område, 3–5 anonymiserade exempelmeningar att använda i genomgångar, och förslag på nästa lektionsfokus.');
     return L.join('\n');
   }
   const FORMAT = `=== T01 ===
 Betyg: C
 Nivå: 6
+Färdighet åk 9: 4
 Säkerhet: hög | medel | låg
 Områden: Content & task 2; Structure & flow 2; Sentences & grammar 1; Words & spelling 2
 Elevtext: (bara om något är oklart – t.ex. var eleven skrivit mellan frågorna)
@@ -424,6 +453,195 @@ ${FORMAT}
 `;
       return head + bodies[i];
     });
+  }
+
+  // ---------- Omgång 2: Claudes svar ----------
+  const V = () => (window.Obsidian && window.Obsidian.vault) || null;
+  function parseReply(text) {
+    const items = {}; let klass = '';
+    const parts = String(text || '').replace(/\r/g, '').split(/^===\s*(T\d{1,3}|KLASS)\b[^\n]*$/mi);
+    for (let i = 1; i < parts.length; i += 2) {
+      const id = parts[i].toUpperCase(), body = parts[i + 1] || '';
+      if (id === 'KLASS') { klass = body.trim(); continue; }
+      const sec = body.split(/^---\s*([^\n]+?)\s*---\s*$/m);
+      const head = sec[0];
+      const field = re => { const m = re.exec(head); return m ? m[1].trim() : ''; };
+      const num = re => { const x = field(re); return x ? +x.replace(',', '.') : null; };
+      const it = { code: id, grade: field(/^\s*Betyg:\s*([A-F])\b/mi).toUpperCase(), level: num(/^\s*Nivå:\s*(\d+(?:[.,]\d+)?)/mi), skill: num(/^\s*Färdighet(?:\s*åk\s*9)?:\s*(\d+(?:[.,]\d+)?)/mi),
+        conf: field(/^\s*Säkerhet:\s*([^\n|]+)/mi).toLowerCase(), note: field(/^\s*Elevtext:\s*(.+)$/mi), areas: {} };
+      const omr = field(/^\s*Områden:\s*(.+)$/mi);
+      PROFILE.forEach(([key, , label]) => { const m = new RegExp(label.replace(/\s*&\s*/, '\\s*&\\s*') + '\\s*[:=]?\\s*(\\d)', 'i').exec(omr); if (m) it.areas[key] = +m[1]; });
+      for (let j = 1; j < sec.length; j += 2) {
+        const name = sec[j].toLowerCase(), txt = (sec[j + 1] || '').trim();
+        if (name.startsWith('motiv')) it.motivation = txt; else if (name.startsWith('elevfeed')) it.feedback = txt; else if (name.startsWith('lärar')) it.teacher = txt;
+      }
+      items[id] = it;
+    }
+    return { items, klass };
+  }
+  function readReply(t, text) {
+    const r = parseReply(text);
+    const n = Object.keys(r.items).length;
+    if (!n && !r.klass) return 0;
+    t.reply = t.reply || { items: {}, klass: '' };
+    Object.assign(t.reply.items, r.items);
+    if (r.klass) t.reply.klass = r.klass;
+    t.reply.at = new Date().toISOString();
+    persist(t);
+    return n;
+  }
+  const safeName = s => String(s || '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Namnlös';
+  const yq = v => (v === null || v === undefined || v === '') ? '' : (typeof v === 'number' ? String(v) : (/^[\wåäöÅÄÖéÉ .–-]+$/.test(v) && !/^\d/.test(v) ? v : JSON.stringify(v)));
+  const fieldOf = t => (t.fieldName || ('Text – ' + (t.name || 'uppgift'))).trim();
+  function nameOfSid(sid) { const s = studentOf(sid); const v = V(); const link = v && v.linkOf(sid); return s ? (s.fullName || (link ? v.baseName(link) : s.name)) : '?'; }
+  function decoder(t) { const map = new Map(t.subs.filter(s => s.sid).map(s => [s.code, nameOfSid(s.sid)])); return txt => String(txt || '').replace(/\bT\d{2,3}\b/g, c => map.get(c) || c); }
+  function studentTextMd(s) {
+    return (s.blocks || []).map(b => b.type === 'q' ? `*[${b.qid}]*` : b.text).join('\n\n');
+  }
+  function assessmentMd(t, s, it, full, link) {
+    const k = klassOf(t), dec = decoder(t);
+    const stageLbl = (STAGES.find(x => x[0] === t.stage) || [, t.stage])[1];
+    const L = ['---', 'typ: bedömning', `elev: "[[${link ? V().baseName(link) : full}]]"`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
+    if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
+    L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
+    if (it.grade) L.push(`betyg: ${it.grade}`);
+    if (it.level != null) L.push(`Text nivå: ${it.level}`);
+    if (it.skill != null) L.push(`Färdighet åk 9: ${it.skill}`);
+    if (it.conf) L.push(`säkerhet: ${yq(it.conf)}`);
+    PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) L.push(`${prop}: ${it.areas[key]}`); });
+    L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
+    if (it.feedback) L.push('## Feedback till eleven', dec(it.feedback), '');
+    if (it.motivation) L.push('## Motivering', dec(it.motivation), '');
+    if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
+    if (it.note) L.push(`*Om texten:* ${dec(it.note)}`, '');
+    L.push('## Elevens text', studentTextMd(s), '');
+    return L.join('\n');
+  }
+  async function writeAll(t) {
+    const v = V(), R = window.Resultat;
+    if (!v || !v.ok() || !t.reply) return;
+    const items = t.reply.items || {};
+    const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}`;
+    const folder = (cfgB().folder || 'Bedömningar').replace(/\/+$/, ''), sub = safeName(t.name);
+    const field = fieldOf(t);
+    const res = { files: 0, students: 0, nolink: [], failed: [], klass: false, backup: '' };
+    st.writing = true; B().render();
+    for (const s of rows) {
+      const it = items[s.code], link = v.linkOf(s.sid), full = nameOfSid(s.sid);
+      const path = `${folder}/${sub}/${safeName(full)}.md`;
+      try {
+        const old = await v.readIfExists(path);
+        if (old !== null) res.backup = await v.backupStudentFile(stamp, path, old);
+        await v.writeNew(path, assessmentMd(t, s, it, full, link));
+        res.files++;
+        if (link) {
+          const txt = await v.readText(link);
+          res.backup = await v.backupStudentFile(stamp, link, txt);
+          let r = txt;
+          if (it.level != null) r = R.setProp(r, field, it.level).text;
+          if (t.wProfile !== false) PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) r = R.setProp(r, prop, it.areas[key]).text; });
+          if (r !== txt) await v.writeText(link, r);
+          res.students++;
+        } else res.nolink.push(full);
+      } catch (e) { res.failed.push(`${full}: ${e.message || e}`); }
+    }
+    if (t.wKlass !== false && t.reply.klass) {
+      try {
+        const k = klassOf(t);
+        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---', `# Klassanalys – ${t.name || ''}`, '', decoder(t)(t.reply.klass), ''].join('\n');
+        const p = `${folder}/${sub}/Klassanalys – ${sub}.md`;
+        const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
+        await v.writeNew(p, md); res.klass = true;
+      } catch (e) { res.failed.push('Klassanalys: ' + (e.message || e)); }
+    }
+    try {
+      let tj = await v.readTypes();
+      if (tj !== null) {
+        const orig = tj;
+        [field, 'Text nivå', 'Färdighet åk 9', ...PROFILE.map(p => p[1])].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
+        if (tj !== orig) { await v.backupStudentFile(stamp, '.obsidian/types.json', orig); await v.writeTypes(tj); }
+      }
+    } catch (e) { /* typerna är inte nödvändiga */ }
+    t.written = { at: d.toISOString(), files: res.files, students: res.students };
+    persist(t);
+    st.writing = false; st.done = res; st.closedOk = false;
+    B().render();
+    B().toast(`${res.files} bedömningsfiler skrivna${res.students ? `, ${res.students} elevfiler uppdaterade` : ''}.`);
+  }
+  function replyCard(t) {
+    const { esc } = B();
+    const items = (t.reply && t.reply.items) || {};
+    const codes = t.subs.filter(s => !s.skip).map(s => s.code);
+    const got = codes.filter(c => items[c]);
+    const extra = Object.keys(items).filter(c => !codes.includes(c));
+    const open = !got.length || st.replyPaste;
+    return `<section class="card"><h3 class="h3">5. Claudes svar</h3>
+      ${got.length ? `<p class="small">Svar finns för <b>${got.length}</b> av ${codes.length} texter${t.reply.klass ? ' och klassanalysen' : ''}.${codes.length > got.length ? ` <span class="warn-text">Saknas: ${codes.filter(c => !items[c]).join(', ')}</span>` : ''}${extra.length ? ` <span class="warn-text">Okända koder i svaret: ${extra.join(', ')}</span>` : ''}</p>` : '<p class="small muted">Kopiera hela svaret från Claude – från <code>=== T01 ===</code> till slutet – och klistra in här. Har du flera paket klistrar du in svaren efter varandra.</p>'}
+      ${open ? `<textarea class="res-paste" data-bed-reply rows="6" placeholder="Klistra in Claudes svar här …"></textarea><div class="row gap"><button class="btn primary" data-bed="reply">Läs in svaret</button>${got.length ? '<button class="btn ghost" data-bed="replyclose">Avbryt</button>' : ''}</div>` : `<button class="btn ghost small-btn" data-bed="replyopen">Klistra in mer (fler paket eller ett nytt svar)</button>`}
+      ${got.length ? reviewList(t) : ''}
+    </section>
+    ${got.length ? writeCard(t) : ''}`;
+  }
+  function reviewList(t) {
+    const { esc } = B();
+    const items = t.reply.items;
+    const rows = t.subs.filter(s => !s.skip && items[s.code]).sort((a, b) => a.code.localeCompare(b.code));
+    st.revOpen = st.revOpen || {};
+    return `<p class="small muted" style="margin-top:12px">Granska och ändra om du vill – ändringarna följer med när du skriver till Obsidian. Delpoängen: 0 = under E, 1 = E, 2 = C, 3 = A.</p>
+      <div class="bed-rev">${rows.map(s => {
+        const it = items[s.code];
+        const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
+        return `<details class="bed-revrow" data-bed-rev="${s.code}" ${st.revOpen[s.code] ? 'open' : ''}>
+          <summary><span class="code">${s.code}</span><span class="rev-name">${who}</span>
+            <select data-bedr="${s.code}|grade">${GRADES.map(g => `<option ${g === it.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
+            <label class="small">nivå <input type="number" min="1" max="10" class="numin" data-bedr="${s.code}|level" value="${it.level ?? ''}"></label>
+            <span class="rev-areas">${PROFILE.map(([key, , label]) => `<label class="small" title="${label}">${label.split(' ')[0]} <input type="number" min="0" max="3" class="numin tiny" data-bedr="${s.code}|area:${key}" value="${it.areas && it.areas[key] != null ? it.areas[key] : ''}"></label>`).join('')}</span>
+            ${it.conf ? `<span class="tag ${it.conf.startsWith('låg') ? 'warn-tag' : ''}">${esc(it.conf)}</span>` : ''}
+            <button class="btn small-btn ghost" data-bed-copyfb="${s.code}" title="Kopiera feedbacken till eleven">📋 Feedback</button>
+          </summary>
+          <div class="bed-revbody">
+            ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
+            <label class="field">Feedback till eleven<textarea rows="5" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
+            <label class="field">Motivering<textarea rows="4" data-bedr="${s.code}|motivation">${esc(it.motivation || '')}</textarea></label>
+            <label class="field">Lärarkommentar<textarea rows="3" data-bedr="${s.code}|teacher">${esc(it.teacher || '')}</textarea></label>
+          </div></details>`;
+      }).join('')}</div>
+      ${t.reply.klass ? `<details class="bed-revrow"><summary><b>Klassanalys</b></summary><div class="bed-revbody"><textarea rows="12" data-bedr="KLASS|klass" class="res-paste">${esc(t.reply.klass)}</textarea></div></details>` : ''}`;
+  }
+  function writeCard(t) {
+    const { esc } = B();
+    const v = V(), ok = v && v.ok();
+    const items = t.reply.items;
+    const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
+    const noStudent = t.subs.filter(s => !s.sid && !s.skip && items[s.code]).length;
+    const unlinked = rows.filter(s => !(v && v.linkOf(s.sid)));
+    const folder = cfgB().folder, sub = safeName(t.name);
+    const d = st.done;
+    return `<section class="card res-write"><h3 class="h3">6. Skriv till Obsidian</h3>
+      ${!ok ? `<p class="warn-box">📓 ${v && v.connected() ? 'Chrome behöver din tillåtelse till valvet igen.' : 'Koppla först ditt Obsidian-valv (Elevlogg → 📓 Obsidian).'} <button class="btn small-btn" data-bed="${v && v.connected() ? 'allow' : 'connect'}">${v && v.connected() ? 'Tillåt igen' : 'Gå till Obsidian'}</button></p>` : ''}
+      <p class="small">För varje elev skrivs:</p>
+      <ul class="small">
+        <li>en <b>bedömningsfil</b> i <code>${esc(folder)}/${esc(sub)}/</code> med betyg, nivå, delpoäng, feedback, motivering, lärarkommentar och elevens text, och en länk till eleven</li>
+        <li>i <b>elevfilen</b>: fältet <b>${esc(fieldOf(t))}</b> med nivån (1–10)${t.wProfile !== false ? ', och profilfälten <i>Skriv content / structure / sentences / words</i> med delpoängen från den här texten' : ''}</li>
+        ${t.reply.klass && t.wKlass !== false ? `<li>en fil med <b>klassanalysen</b> i samma mapp</li>` : ''}
+      </ul>
+      <div class="row gap wrap">
+        <label class="field">Mapp i valvet <input data-bedset="folder" value="${esc(folder)}"></label>
+        <label class="field grow">Fältnamn i elevfilen <input data-bedf="fieldName" value="${esc(fieldOf(t))}"></label>
+      </div>
+      <div class="bed-order"><label class="check"><input type="checkbox" data-bedw="wProfile" ${t.wProfile !== false ? 'checked' : ''}> Profilfält i elevfilen (senaste delpoäng)</label>${t.reply.klass ? `<label class="check"><input type="checkbox" data-bedw="wKlass" ${t.wKlass !== false ? 'checked' : ''}> Klassanalys som egen fil</label>` : ''}</div>
+      ${noStudent ? `<p class="small warn-text">${noStudent} ${noStudent === 1 ? 'svar hör' : 'svar hör'} till en text utan vald elev och skrivs inte. Välj elev under 2. Texter.</p>` : ''}
+      ${unlinked.length ? `<p class="small warn-text">Inte kopplade till någon elevfil (bara bedömningsfilen skrivs): ${unlinked.map(s => esc(nameOfSid(s.sid))).join(', ')}. Koppla dem under Elevlogg → 📓 Obsidian eller i 📊 Resultat.</p>` : ''}
+      <div class="warn-box">
+        <p><b>Stäng Obsidian helt innan du skriver.</b> Appen sparar först en kopia av varje fil den ändrar (<code>.md.bak</code> i säkerhetskopiemappen). Bara fälten ovan ändras i elevfilerna – allt annat lämnas som det är.</p>
+        <label class="check"><input type="checkbox" data-bed-closed ${st.closedOk ? 'checked' : ''}> Obsidian är stängt</label>
+      </div>
+      <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${rows.length === 1 ? 'bedömning' : 'bedömningar'} till Obsidian`}</button>
+      ${t.written ? `<p class="small muted">Senast skrivet ${esc(new Date(t.written.at).toLocaleString('sv-SE').slice(0, 16))}: ${t.written.files} bedömningsfiler, ${t.written.students} elevfiler.</p>` : ''}
+      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} bedömningsfiler, ${d.students} elevfiler${d.klass ? ', klassanalys' : ''}.${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
+    </section>`;
   }
 
   // ---------- Vy ----------
@@ -481,10 +699,12 @@ ${FORMAT}
         <p class="small">Appen har bytt ut <b>${tot.auto}</b> namn${tot.flag ? `, och <b class="flag-text">${tot.flag}</b> ord med stor bokstav är markerade gula – kontrollera dem` : ''}${tot.sens ? `. <b class="bad-text">${tot.sens}</b> ${tot.sens === 1 ? 'mening innehåller' : 'meningar innehåller'} något som kan vara känsligt och tas bort om du inte väljer att behålla ${tot.sens === 1 ? 'den' : 'dem'}` : ''}.</p>
         <p class="small muted">Klicka på ett ord för att byta: <span class="an-flag">gult</span> = skickas som det står · <span class="an-rep">[Name]</span> → <span class="an-rep">[Place]</span> → <span class="an-rep">[Other]</span> → behåll. Valet gäller ordet i alla texter i uppgiften. Grå rutor ⟦Q⟧ är uppgiftens frågor och skickas som en markering.</p>
         <div class="row gap wrap"><input class="grow" data-bed-addword placeholder="Ord som alltid ska bytas ut, t.ex. en ort eller ett lag"><select data-bed-addrepl><option>[Name]</option><option>[Place]</option><option>[Other]</option></select><button class="btn small-btn" data-bed="addword">Lägg till</button></div>
+        <div class="row gap wrap"><input class="grow" data-bed-addalways placeholder="Ord som ALLTID ska bytas ut, i alla uppgifter – t.ex. skolan, kommunen, byar"><select data-bed-addalwaysrepl><option>[Place]</option><option>[School]</option><option>[Name]</option><option>[Other]</option></select><button class="btn small-btn" data-bed="addalways">Lägg till i alla uppgifter</button></div>
+        ${Object.keys(cfgB().always).length ? `<p class="small">Alla uppgifter: ${Object.entries(cfgB().always).map(([w, r]) => `<span class="chip">${esc(w)} → ${esc(r)} <button class="xbtn" data-bed-unalways="${esc(w)}">×</button></span>`).join(' ')}</p>` : ''}
         ${Object.keys(t.anon.replace).length || Object.keys(t.anon.keep).length ? `<p class="small">${Object.entries(t.anon.replace).map(([w, r]) => `<span class="chip">${esc(w)} → ${esc(r)} <button class="xbtn" data-bed-unword="${esc(w)}">×</button></span>`).join(' ')} ${Object.keys(t.anon.keep).map(w => `<span class="chip">${esc(w)} (behålls) <button class="xbtn" data-bed-unword="${esc(w)}">×</button></span>`).join(' ')}</p>` : ''}
       </section>` : ''}
       ${t.subs.length ? pkgCard(t) : ''}
-      <section class="card muted-card"><h3 class="h3">5. Klistra in Claudes svar</h3><p class="small muted">Kommer i nästa version: svaret kopplas till eleverna med nyckeln, du granskar, och appen skriver en bedömningsfil per elev och en nivåsiffra i elevfilen i Obsidian.</p></section>
+      ${t.subs.length ? replyCard(t) : ''}
     </div>`;
   }
   function listView() {
@@ -574,6 +794,13 @@ ${FORMAT}
       if (act === 'back') { st.taskId = null; B().render(); }
       if (act === 'delete' && t && confirm(`Ta bort uppgiften "${t.name || 'Namnlös'}" med alla texter? Det går inte att ångra.`)) { removeTask(t); st.taskId = null; B().render(); }
       if (act === 'paste' && t) doPaste(t);
+      if (act === 'reply' && t) { const ta = document.querySelector('[data-bed-reply]'); const n = readReply(t, ta ? ta.value : ''); st.replyPaste = false; st.done = null; B().render(); B().toast(n ? `Svar inlästa för ${n} texter.` : 'Hittade inga block som börjar med === T01 === i texten.'); }
+      if (act === 'replyopen') { st.replyPaste = true; B().render(); }
+      if (act === 'replyclose') { st.replyPaste = false; B().render(); }
+      if (act === 'write' && t) { readOpenRev(); writeAll(t); }
+      if (act === 'connect') { if (window.Elevlogg && window.Elevlogg.setView) window.Elevlogg.setView('obsidian'); B().ui.tab = 'elevlogg'; B().render(); }
+      if (act === 'allow') window.Obsidian.reconnect().then(() => B().render());
+      if (act === 'addalways') { const i = document.querySelector('[data-bed-addalways]'), r = document.querySelector('[data-bed-addalwaysrepl]'); const w = (i.value || '').trim().toLowerCase(); if (w) { cfgB().always[w] = r.value; B().save(); B().render(); } }
       if (act === 'addword' && t) { const i = document.querySelector('[data-bed-addword]'), r = document.querySelector('[data-bed-addrepl]'); const w = (i.value || '').trim().toLowerCase(); if (w) { t.anon.replace[w] = r.value; delete t.anon.keep[w]; persist(t); B().render(); } }
       return true;
     }
@@ -583,6 +810,10 @@ ${FORMAT}
     const sb = tg.closest('[data-bed-sent]');
     if (sb) { e.preventDefault(); keepOpen(); const h = sb.dataset.bedSent; if (sb.dataset.sens === '1') { if (t.anon.sentKeep[h]) delete t.anon.sentKeep[h]; else t.anon.sentKeep[h] = true; } else { if (t.anon.sentDrop[h]) delete t.anon.sentDrop[h]; else t.anon.sentDrop[h] = true; } persist(t); B().render(); return true; }
     const rm = tg.closest('[data-bed-rmsub]'); if (rm) { e.preventDefault(); t.subs = t.subs.filter(s => s.id !== rm.dataset.bedRmsub); cleanAll(t); persist(t); B().render(); return true; }
+    const ua = tg.closest('[data-bed-unalways]'); if (ua) { delete cfgB().always[ua.dataset.bedUnalways]; B().save(); B().render(); return true; }
+    const cf = tg.closest('[data-bed-copyfb]');
+    if (cf) { e.preventDefault(); const it = t.reply && t.reply.items[cf.dataset.bedCopyfb]; if (it && navigator.clipboard) navigator.clipboard.writeText(it.feedback || '').then(() => B().toast('Feedbacken är kopierad.'), () => B().toast('Kunde inte kopiera.')); return true; }
+    if (tg.closest('summary') && tg.closest('details[data-bed-rev]') && !tg.closest('select,input,button')) { const dd = tg.closest('details[data-bed-rev]'); setTimeout(() => { st.revOpen = st.revOpen || {}; st.revOpen[dd.dataset.bedRev] = dd.open; }, 0); }
     const uw = tg.closest('[data-bed-unword]'); if (uw) { delete t.anon.replace[uw.dataset.bedUnword]; delete t.anon.keep[uw.dataset.bedUnword]; persist(t); B().render(); return true; }
     const sp = tg.closest('[data-bed-showpkg]'); if (sp) { const i = +sp.dataset.bedShowpkg; st.pkgOpen = st.pkgOpen === i ? false : i; B().render(); return true; }
     const cp = tg.closest('[data-bed-copy]');
@@ -596,6 +827,8 @@ ${FORMAT}
     if (tg.closest('summary') && !tg.closest('select')) { const d = tg.closest('details[data-bed-sub]'); if (d) setTimeout(() => { st.open[d.dataset.bedSub] = d.open; }, 0); }
     return false;
   }
+  // Textrutor i granskningen sparas vid 'change' – se till att det senast skrivna också följer med
+  function readOpenRev() { document.querySelectorAll('[data-bedr]').forEach(el => { if (el === document.activeElement) el.dispatchEvent(new Event('change', { bubbles: true })); }); }
   function keepOpen() { document.querySelectorAll('details[data-bed-sub]').forEach(d => { st.open[d.dataset.bedSub] = d.open; }); }
   function doPaste(t) {
     const ta = document.querySelector('[data-bed-paste]');
@@ -604,9 +837,11 @@ ${FORMAT}
     const k = klassOf(t);
     let subs, how;
     if (/^\s*Uppgift\s*:/m.test(raw) && /^\s*Elev\s*:/m.test(raw)) {
-      parseTrelson.teacher = null;
+      parseTrelson.teacher = null; parseTrelson.schools = null;
       const r = parseTrelson(raw); subs = r.subs; how = 'Trelson';
       if (parseTrelson.teacher) t.anon.keep[parseTrelson.teacher.toLowerCase()] = true;   // lärarens förnamn behöver inte bytas ut
+      // Skolans namn (t.ex. Ölyckeskolan → även "ölycke") byts alltid ut, i alla uppgifter
+      if (parseTrelson.schools) parseTrelson.schools.forEach(sc => { const l = sc.toLowerCase(); const A = cfgB().always; A[l] = '[School]'; const stem = l.replace(/skolan$|skola$/, ''); if (stem.length >= 3 && stem !== l) A[stem] = '[School]'; B().save(); });
       if (!t.name && r.taskName) t.name = r.taskName.replace(/\s+\S*\d[A-Za-zÅÄÖåäö]?\s+\S+$/, '').trim() || r.taskName;
     } else {
       subs = parseNamed(raw, k); how = 'namn';
@@ -644,6 +879,18 @@ ${FORMAT}
       if (f === 'instruction') cleanAll(t);
       persist(t); B().render(); return true;
     }
+    if (tg.matches('[data-bedr]')) {
+      const [code, f] = tg.dataset.bedr.split('|');
+      if (code === 'KLASS') { t.reply.klass = tg.value; persist(t); return true; }
+      const it = t.reply && t.reply.items[code]; if (!it) return true;
+      if (f.startsWith('area:')) { it.areas = it.areas || {}; const n = tg.value === '' ? null : Math.max(0, Math.min(3, +tg.value)); it.areas[f.slice(5)] = n; }
+      else if (f === 'level') it.level = tg.value === '' ? null : Math.max(1, Math.min(10, +tg.value));
+      else it[f] = tg.value;
+      it.edited = true; persist(t); return true;
+    }
+    if (tg.matches('[data-bedset]')) { cfgB()[tg.dataset.bedset] = tg.value.trim() || 'Bedömningar'; B().save(); B().render(); return true; }
+    if (tg.matches('[data-bedw]')) { t[tg.dataset.bedw] = tg.checked; persist(t); B().render(); return true; }
+    if (tg.matches('[data-bed-closed]')) { readOpenRev(); st.closedOk = tg.checked; B().render(); return true; }
     if (tg.matches('[data-bedo]')) { const f = tg.dataset.bedo; t.order[f] = tg.type === 'checkbox' ? tg.checked : tg.type === 'number' ? Math.max(0, +tg.value || 0) : tg.value; persist(t); B().render(); return true; }
     if (tg.matches('[data-bed-sid]')) {
       keepOpen();
@@ -657,6 +904,6 @@ ${FORMAT}
     return false;
   }
 
-  window.Bedomning = { init, render, onClick, onChange, parseTrelson, cleanAll, anonSub, nameIndex, packages, _all: () => tasks, replaceAll, _st: st, _addSubs: addSubs, _new: newTask, readFiles, unzip };
+  window.Bedomning = { init, render, onClick, onChange, parseTrelson, cleanAll, anonSub, nameIndex, packages, parseReply, readReply, assessmentMd, _all: () => tasks, replaceAll, _st: st, _addSubs: addSubs, _new: newTask, readFiles, unzip };
   init();
 })();

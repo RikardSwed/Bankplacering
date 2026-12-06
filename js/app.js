@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.0.0';
+  const APP_VERSION = '3.1.0';
   const CHANGELOG = [
+    { v: '3.1.0', date: '2026-12-05', items: [
+      'Bedömning omgång 2: <b>klistra in Claudes svar</b>, granska och ändra betyg, nivå, delpoäng och feedback, och <b>skriv till Obsidian</b> – en bedömningsfil per elev (länkad till eleven), fältet <i>Text – uppgiften</i> och profilfälten <i>Skriv content/structure/sentences/words</i> i elevfilen, och klassanalysen som egen fil.',
+      'Bedömning: en lista med ord som alltid byts ut i alla uppgifter (skola, kommun, byar). Skolans namn från Trelson läggs till automatiskt.',
+      'Bedömning: känsliga meningar känns igen även när orden är felstavade. 30 texter per paket som standard. Ensamma sidnummer och halva frågor från PDF:en städas bort.',
+      'Bedömning: paketet ber nu också om <i>Färdighet åk 9</i>, för att kunna följa utvecklingen över åren.'
+    ] },
     { v: '3.0.0', date: '2026-12-05', items: [
       'Ny del: <b>📝 Bedömning</b> (omgång 1). Skapa en uppgift, läs in elevtexter från Trelson (kopiera ur PDF:en), enstaka texter eller Word- och zip-filer från Google Drive. Appen anonymiserar texterna – namn, smeknamn och känsliga meningar – och gör ett paket att klistra in hos Claude. Nyckeln mellan kod och elev stannar på datorn.',
       'Bedömning: dina frågor i elevernas dokument känns igen och skickas som markeringar, och radbrytningar från PDF:en lagas.',
