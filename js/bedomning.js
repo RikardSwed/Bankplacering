@@ -558,8 +558,8 @@ ${FORMAT}
     if (t.wKlass !== false && t.reply.klass) {
       try {
         const k = klassOf(t);
-        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---', `# Klassanalys – ${t.name || ''}`, '', decoder(t)(t.reply.klass), ''].join('\n');
-        const p = `${folder}/${sub}/Klassanalys – ${sub}.md`;
+        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', decoder(t)(t.reply.klass), ''].join('\n');
+        const p = `${folder}/${sub}/Klassanalys – ${sub}${k ? ' – ' + safeName(k.name) : ''}.md`;
         const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
         await v.writeNew(p, md); res.klass = true;
       } catch (e) { res.failed.push('Klassanalys: ' + (e.message || e)); }

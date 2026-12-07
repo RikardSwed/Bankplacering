@@ -11,7 +11,8 @@
     { v: '3.1.1', date: '2026-12-07', items: [
       'Bedömningsfilerna heter nu <Elev> – <uppgift>.md, så att de aldrig får samma namn som elevfilen.',
       'Länken till eleven skrivs med hela sökvägen.',
-      'Filer med det gamla namnet byts ut automatiskt när du skriver igen, och en kopia sparas först.'
+      'Filer med det gamla namnet byts ut automatiskt när du skriver igen, och en kopia sparas först.',
+      'Klassanalysen får klassens namn i filnamnet, så att två klasser med samma uppgift inte skriver över varandra.'
     ] },
     { v: '3.1.0', date: '2026-12-05', items: [
       'Bedömning omgång 2: <b>klistra in Claudes svar</b>, granska och ändra betyg, nivå, delpoäng och feedback, och <b>skriv till Obsidian</b> – en bedömningsfil per elev (länkad till eleven), fältet <i>Text – uppgiften</i> och profilfälten <i>Skriv content/structure/sentences/words</i> i elevfilen, och klassanalysen som egen fil.',
