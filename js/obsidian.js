@@ -170,13 +170,14 @@
     const I = window.Import;
     const o = cfg();
     const linkedPaths = new Set(Object.values(o.links));
+    const live = id => o.links[id] && (!scan || scan.files.some(f => f.path === o.links[id]));
     const all = S.classes.flatMap(k => k.students.map(s => ({ s, k })));
     return (scan ? scan.files : []).map(f => {
       const linked = Object.entries(o.links).find(([, p]) => p === f.path);
       if (linked) return { f, linkedId: linked[0] };
       const ks = S.classes.filter(k => f.klass && (I.classKey(k.name) === I.classKey(f.klass) || I.classKey(k.name).endsWith(I.classKey(f.klass))));
       const pool = (ks.length ? ks : S.classes);
-      const studs = pool.flatMap(k => k.students).filter(s => !o.links[s.id]);
+      const studs = pool.flatMap(k => k.students).filter(s => !live(s.id));
       const aliases = Object.assign({}, ...pool.map(k => k.aliases || {}));
       const m = I.matcher(studs, aliases).match(f.name);
       const id = m && m.ids && m.ids.length === 1 ? m.ids[0] : null;
@@ -231,7 +232,8 @@
     const o = cfg();
     const tgt = targetOf(oc.key);
     const k = tgt && tgt !== 'new' && tgt !== 'skip' ? B().klass(tgt) : null;
-    const used = new Set(Object.keys(o.links));
+    // En koppling till en fil som inte finns längre (filen har bytt namn i Obsidian) räknas inte – eleven kan kopplas om
+    const used = new Set(Object.keys(o.links).filter(id => !scan || scan.files.some(f => f.path === o.links[id])));
     const rows = oc.files.filter(f => !excluded(f.path)).map(f => {
       const lid = Object.keys(o.links).find(id => o.links[id] === f.path);
       if (lid) return { f, linked: lid };
@@ -511,7 +513,7 @@
         const rowHtml = r => {
           if (r.linked) {
             const st = all.find(x => x.s.id === r.linked);
-            return `<tr class="ok"><td><input type="checkbox" checked disabled></td><td>${esc(r.f.name)}</td><td><b>${esc(st ? st.s.name : '?')}</b> <span class="small good-text">✓ kopplad</span>${st && !st.s.fullName ? ` <button class="btn small-btn" data-obsrename="${r.linked}" data-to="${esc(r.f.name)}">Spara hela namnet</button>` : ''} <button class="xbtn" data-obsunlink="${r.linked}" title="Ta bort kopplingen">×</button></td></tr>`;
+            return `<tr class="ok"><td><input type="checkbox" checked disabled></td><td>${esc(r.f.name)}</td><td><b>${esc(st ? st.s.name : '?')}</b> <span class="small good-text">✓ kopplad</span>${st && !st.s.fullName ? ` <button class="btn small-btn" data-obsrename="${r.linked}" data-to="${esc(r.f.name)}">Spara hela namnet</button>` : st && st.s.fullName !== r.f.name ? ` <span class="small muted">i appen: ${esc(st.s.fullName)}</span> <button class="btn small-btn" data-obsrename="${r.linked}" data-to="${esc(r.f.name)}" title="Rätta hela namnet i appen så att det stämmer med filnamnet">Använd filens namn</button>` : ''} <button class="xbtn" data-obsunlink="${r.linked}" title="Ta bort kopplingen">×</button></td></tr>`;
           }
           const opts = k ? `<option value="" ${!r.choice ? 'selected' : ''}>– importera inte –</option>
               ${r.sug ? `<option value="${r.sug}" ${r.choice === r.sug ? 'selected' : ''}>${esc(nameOf(r.sug))} (förslag)</option>` : ''}
@@ -598,8 +600,8 @@
     if (rn) {
       const info = findStudent(rn.dataset.obsrename);
       if (info) {
-        setFullName(info.k, info.s, rn.dataset.to);
-        save(); toast(`Hela namnet sparat: ${rn.dataset.to}. Appen visar fortfarande ${info.s.name}.`); rerender();
+        window.Obsidian.setFullName(info.k, info.s, rn.dataset.to);
+        save(); toast(`Hela namnet sparat: ${rn.dataset.to}. Appen visar ${info.s.name}.`); rerender();
       }
       return true;
     }
@@ -697,6 +699,13 @@
     init, renderTab, onClick, onChange, fieldsFor, openLink, markDirty, parseFrontmatter, vault,
     linked: id => !!cfg().links[id], status: () => ({ root: !!root, perm, name: root && root.name }),
     changed, backupStatus, writeBackup, reconnect, listBackups,
+    // Rättar hela namnet (t.ex. stavfel). Det gamla namnet finns kvar som smeknamn.
+    setFullName(k, st, full) {
+      const I = window.Import, old = st.fullName;
+      k.aliases = k.aliases || {};
+      if (old) k.aliases[I.nameKey(old)] = st.id;
+      setFullName(k, st, full); shortNames(k); markDirty(st.id);
+    },
     _useHandle: useHandle
   };
   if (window.indexedDB) init();

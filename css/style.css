@@ -990,3 +990,7 @@ dialog.mid { width: min(800px, calc(100vw - 32px)); }
 .bed-revrow .numin.tiny { width: 44px; }
 .bed-revbody { padding: 8px 14px 14px; border-top: 1px solid var(--line); }
 .bed-revbody textarea { width: 100%; }
+
+/* v3.2.0 – hela namnet går att rätta i Klasser */
+input.sfull { display: block; width: 100%; min-width: 120px; border: 1px solid transparent; background: transparent; padding: 1px 4px; font-size: 11px; color: var(--muted); }
+input.sfull:hover, input.sfull:focus { border-color: var(--line); background: #fff; color: var(--text, inherit); }

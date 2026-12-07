@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.1.3';
+  const APP_VERSION = '3.2.0';
   const CHANGELOG = [
+    { v: '3.2.0', date: '2026-12-07', items: [
+      'Hela namnet går att rätta i klasslistan: klicka på det grå namnet under förnamnet.',
+      'Under 📓 Obsidian visas Använd filens namn när namnet i appen skiljer sig från elevfilens namn.',
+      'Byter en elevfil namn i Obsidian kan eleven kopplas om till den nya filen.'
+    ] },
     { v: '3.1.3', date: '2026-12-07', items: [
       'Varje klass får en egen mapp per uppgift, t.ex. Bedömningar/A letter to my teacher – 7A/, så att två klasser med samma uppgift inte hamnar i samma mapp.'
     ] },
@@ -743,7 +748,7 @@
       const ans = s.answer && ui.showAnswers !== false
         ? `<div class="ans" title="Eleven skrev (${esc(s.answer.date || '')}): ${esc(s.answer.text)}">💬 ${esc(s.answer.text.length > 70 ? s.answer.text.slice(0, 68) + '…' : s.answer.text)}</div>` : '';
       return `<tr class="${s.review ? 'review' : ''}">
-        <td><input class="sname" value="${esc(s.name)}" data-sname="${s.id}" aria-label="Namn">${s.fullName && s.fullName !== s.name ? `<div class="fullname" title="Hela namnet (från Obsidian)">${esc(s.fullName)}</div>` : ''}${ans}</td>
+        <td><input class="sname" value="${esc(s.name)}" data-sname="${s.id}" aria-label="Namn">${s.fullName ? `<input class="fullname sfull" value="${esc(s.fullName)}" data-sfull="${s.id}" title="Hela namnet – klicka för att rätta stavningen" aria-label="Hela namnet">` : ''}${ans}</td>
         <td><div class="seg">${[['', '–'], ['k', 'Kille'], ['t', 'Tjej']].map(([g, l]) =>
           `<button class="${(s.gender || '') === g ? 'on' : ''} ${g ? 'g-' + g : ''}" data-gender="${g}" data-sid="${s.id}">${l}</button>`).join('')}</div></td>
         <td><button class="chipbox" data-edit-wishes="${s.id}">${(wch + generalChips(s)) ? `${wch}${generalChips(s)}${Lottning.wishStrictOf(s) ? '<span class="tag strict">strikt</span>' : ''}` : '<span class="add">+ Önska</span>'}</button></td>
@@ -1621,6 +1626,17 @@ Saga, t, med: Alva; en tjej</pre>
     if (ui.tab === 'klasser' && klass(ui.classId) && ImportUI.onClassChange(e, klass(ui.classId))) return;
     if (t.matches('[data-ssort]')) { ui.studentSort = t.value; saveUi(); render(); return; }
     if (t.matches('[data-show-answers]')) { ui.showAnswers = t.checked; saveUi(); render(); return; }
+    if (t.matches('[data-sfull]')) {
+      const k = klass(ui.classId);
+      const s = k.students.find(x => x.id === t.dataset.sfull);
+      const nv = t.value.trim().replace(/\s+/g, ' ');
+      if (s && nv && nv !== s.fullName) {
+        const old = s.fullName;
+        window.Obsidian.setFullName(k, s, nv);
+        toast(`Hela namnet är ändrat till ${nv}. "${old}" sparas som smeknamn, så att importer fortfarande känner igen det. Elevfilen i Obsidian byter inte namn.`);
+      }
+      save(); render(); return;
+    }
     if (t.matches('[data-sname]')) {
       const k = klass(ui.classId);
       const s = k.students.find(x => x.id === t.dataset.sname);
