@@ -6,8 +6,11 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.1.1';
+  const APP_VERSION = '3.1.2';
   const CHANGELOG = [
+    { v: '3.1.2', date: '2026-12-07', items: [
+      'Klassanalysen heter nu 00 Klassanalys – …, så att den ligger först i mappen.'
+    ] },
     { v: '3.1.1', date: '2026-12-07', items: [
       'Bedömningsfilerna heter nu <Elev> – <uppgift>.md, så att de aldrig får samma namn som elevfilen.',
       'Länken till eleven skrivs med hela sökvägen.',
