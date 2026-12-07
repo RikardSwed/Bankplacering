@@ -492,6 +492,8 @@ ${FORMAT}
   }
   const safeName = s => String(s || '').replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim() || 'Namnlös';
   const yq = v => (v === null || v === undefined || v === '') ? '' : (typeof v === 'number' ? String(v) : (/^[\wåäöÅÄÖéÉ .–-]+$/.test(v) && !/^\d/.test(v) ? v : JSON.stringify(v)));
+  // Mappen per uppgift och klass: "A letter to my teacher – 7A"
+  const dirOf = t => { const k = klassOf(t); return safeName(t.name) + (k ? ' – ' + safeName(k.name) : ''); };
   const fieldOf = t => (t.fieldName || ('Text – ' + (t.name || 'uppgift'))).trim();
   function nameOfSid(sid) { const s = studentOf(sid); const v = V(); const link = v && v.linkOf(sid); return s ? (s.fullName || (link ? v.baseName(link) : s.name)) : '?'; }
   function decoder(t) { const map = new Map(t.subs.filter(s => s.sid).map(s => [s.code, nameOfSid(s.sid)])); return txt => String(txt || '').replace(/\bT\d{2,3}\b/g, c => map.get(c) || c); }
@@ -524,14 +526,14 @@ ${FORMAT}
     const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
     const d = new Date(), pad = n => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}`;
-    const folder = (cfgB().folder || 'Bedömningar').replace(/\/+$/, ''), sub = safeName(t.name);
+    const folder = (cfgB().folder || 'Bedömningar').replace(/\/+$/, ''), sub = safeName(t.name), dir = dirOf(t);
     const field = fieldOf(t);
     const res = { files: 0, students: 0, nolink: [], failed: [], klass: false, backup: '' };
     st.writing = true; B().render();
     for (const s of rows) {
       const it = items[s.code], link = v.linkOf(s.sid), full = nameOfSid(s.sid);
       // Filnamnet får uppgiften i sig, så att det aldrig heter samma sak som elevfilen
-      const path = `${folder}/${sub}/${safeName(full)} – ${sub}.md`;
+      const path = `${folder}/${dir}/${safeName(full)} – ${sub}.md`;
       const oldPath = `${folder}/${sub}/${safeName(full)}.md`;
       try {
         const old = await v.readIfExists(path);
@@ -559,7 +561,7 @@ ${FORMAT}
       try {
         const k = klassOf(t);
         const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', decoder(t)(t.reply.klass), ''].join('\n');
-        const p = `${folder}/${sub}/00 Klassanalys – ${sub}${k ? ' – ' + safeName(k.name) : ''}.md`;
+        const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
         const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
         await v.writeNew(p, md); res.klass = true;
       } catch (e) { res.failed.push('Klassanalys: ' + (e.message || e)); }
@@ -625,13 +627,13 @@ ${FORMAT}
     const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
     const noStudent = t.subs.filter(s => !s.sid && !s.skip && items[s.code]).length;
     const unlinked = rows.filter(s => !(v && v.linkOf(s.sid)));
-    const folder = cfgB().folder, sub = safeName(t.name);
+    const folder = cfgB().folder, dir = dirOf(t);
     const d = st.done;
     return `<section class="card res-write"><h3 class="h3">6. Skriv till Obsidian</h3>
       ${!ok ? `<p class="warn-box">📓 ${v && v.connected() ? 'Chrome behöver din tillåtelse till valvet igen.' : 'Koppla först ditt Obsidian-valv (Elevlogg → 📓 Obsidian).'} <button class="btn small-btn" data-bed="${v && v.connected() ? 'allow' : 'connect'}">${v && v.connected() ? 'Tillåt igen' : 'Gå till Obsidian'}</button></p>` : ''}
       <p class="small">För varje elev skrivs:</p>
       <ul class="small">
-        <li>en <b>bedömningsfil</b> i <code>${esc(folder)}/${esc(sub)}/</code> med betyg, nivå, delpoäng, feedback, motivering, lärarkommentar och elevens text, och en länk till eleven</li>
+        <li>en <b>bedömningsfil</b> i <code>${esc(folder)}/${esc(dir)}/</code> med betyg, nivå, delpoäng, feedback, motivering, lärarkommentar och elevens text, och en länk till eleven</li>
         <li>i <b>elevfilen</b>: fältet <b>${esc(fieldOf(t))}</b> med nivån (1–10)${t.wProfile !== false ? ', och profilfälten <i>Skriv content / structure / sentences / words</i> med delpoängen från den här texten' : ''}</li>
         ${t.reply.klass && t.wKlass !== false ? `<li>en fil med <b>klassanalysen</b> i samma mapp</li>` : ''}
       </ul>

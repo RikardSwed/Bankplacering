@@ -6,8 +6,11 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.1.2';
+  const APP_VERSION = '3.1.3';
   const CHANGELOG = [
+    { v: '3.1.3', date: '2026-12-07', items: [
+      'Varje klass får en egen mapp per uppgift, t.ex. Bedömningar/A letter to my teacher – 7A/, så att två klasser med samma uppgift inte hamnar i samma mapp.'
+    ] },
     { v: '3.1.2', date: '2026-12-07', items: [
       'Klassanalysen heter nu 00 Klassanalys – …, så att den ligger först i mappen.'
     ] },

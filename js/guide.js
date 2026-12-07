@@ -694,7 +694,7 @@ Noah, k, med!: en kille</pre>
         ${fig('bed-svar', 'Granska och ändra innan du skriver till Obsidian.')}
         <h3>6. Skriv till Obsidian</h3>
         <ul>
-          <li><b>En bedömningsfil per elev</b>, <code>Bedömningar/&lt;uppgiften&gt;/&lt;Elevens namn&gt; – &lt;uppgiften&gt;.md</code>, med betyg, nivå, delpoäng och <i>Färdighet åk 9</i> som fält, en länk till eleven, och feedback, motivering, lärarkommentar och elevens text. Där finns historiken: i Bases kan du filtrera på en elev och se alla texter, eller på en uppgift och se hela klassen.</li>
+          <li><b>En bedömningsfil per elev</b>, <code>Bedömningar/&lt;uppgiften&gt; – &lt;klassen&gt;/&lt;Elevens namn&gt; – &lt;uppgiften&gt;.md</code> (klassanalysen ligger först i samma mapp), med betyg, nivå, delpoäng och <i>Färdighet åk 9</i> som fält, en länk till eleven, och feedback, motivering, lärarkommentar och elevens text. Där finns historiken: i Bases kan du filtrera på en elev och se alla texter, eller på en uppgift och se hela klassen.</li>
           <li><b>I elevfilen:</b> fältet <i>Text – &lt;uppgiften&gt;</i> med nivån, så att alla texter syns som kolumner bredvid läxorna. Och profilfälten <i>Skriv content / structure / sentences / words</i>, som alltid visar delpoängen från den senaste texten.</li>
           <li><b>Klassanalysen</b> som en egen fil i samma mapp, med koderna utbytta mot elevernas namn.</li>
         </ul>
