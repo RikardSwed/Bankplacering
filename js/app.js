@@ -6,8 +6,12 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.3.0';
   const CHANGELOG = [
+    { v: '3.3.0', date: '2026-12-07', items: [
+      'Startsidan visar hur mycket lagring appen använder, och varnar när den lilla lagringen börjar bli full.',
+      'Knappen Skydda mot rensning ber webbläsaren att aldrig rensa appens data.'
+    ] },
     { v: '3.2.0', date: '2026-12-07', items: [
       'Hela namnet går att rätta i klasslistan: klicka på det grå namnet under förnamnet.',
       'Under 📓 Obsidian visas Använd filens namn när namnet i appen skiljer sig från elevfilens namn.',
@@ -262,7 +266,7 @@
   const saveState = () => save(); // för pickers där 'save' kan bytas ut
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch (e) { toast('Kunde inte spara i webbläsaren.'); }
+    catch (e) { toast('Kunde inte spara – webbläsarens minne för appen kan vara fullt. Se Lagring på startsidan.'); }
     if (window.Obsidian && window.Obsidian.changed) window.Obsidian.changed();
   }
   // Ersätter all data (återställning från säkerhetskopia)
@@ -387,6 +391,34 @@
     if (b.error && b.pending) return `<p class="home-bk warn"><span>💾 Säkerhetskopian kunde inte sparas: ${esc(b.error)}</span> <button class="btn small-btn" data-homebk="now">Försök igen</button></p>`;
     return `<p class="home-bk ok">💾 Säkerhetskopia ${b.lastAt ? `sparad ${esc(b.lastText)}` : 'sparas strax'}${b.pending && b.lastAt ? ' – nya ändringar sparas strax' : ''} <span class="muted">(${esc(b.folder)} i valvet)</span></p>`;
   }
+  // ---------- Lagring: hur mycket plats appen använder ----------
+  // localStorage har en fast gräns (ca 5 miljoner tecken per webbplats – och alla appar på samma
+  // github.io-adress delar på den). Elevloggen och bedömningarna ligger i IndexedDB, som får mycket mer.
+  const LS_LIMIT = 5e6;
+  const fmtMB = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} kB` : n < 1e9 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.round(n / 1e9)} GB`;
+  async function storageInfo() {
+    let ours = 0, all = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i), len = key.length + (localStorage.getItem(key) || '').length;
+      all += len; if (key.startsWith('bankplacering')) ours += len;
+    }
+    const o = { ours, all, pct: Math.round(all / LS_LIMIT * 100) };
+    try { const e = await navigator.storage.estimate(); o.usage = e.usage; o.quota = e.quota; } catch (e) { /* ignore */ }
+    try { o.persisted = await navigator.storage.persisted(); } catch (e) { o.persisted = null; }
+    return o;
+  }
+  async function fillStorage() {
+    const el = document.getElementById('home-storage');
+    if (!el) return;
+    const o = await storageInfo();
+    const warn = o.pct >= 60;
+    el.className = 'home-bk ' + (warn ? 'warn' : 'ok');
+    el.innerHTML = `<span>🗄️ <b>Lagring:</b> inställningar och klasser ${fmtMB(o.ours)}${o.all - o.ours > 1e4 ? ` (${fmtMB(o.all)} med andra appar på samma adress)` : ''} – <b>${o.pct} %</b> av gränsen på ca 5 MB.
+      ${o.usage != null ? ` Den stora lagringen (elevlogg, bedömningar): ${fmtMB(o.usage)} av ${fmtMB(o.quota)}.` : ''}
+      ${warn ? ' <b>Det börjar bli fullt</b> – spara en kopia och fråga Claude om att flytta mer till den större lagringen.' : ''}
+      ${o.persisted ? ' <span class="good-text">✓ Skyddad mot automatisk rensning.</span>' : ''}</span>
+      ${o.persisted === false ? '<button class="btn small-btn" data-homebk="persist" title="Ber webbläsaren att aldrig rensa appens data när datorn får ont om plats">Skydda mot rensning</button>' : ''}`;
+  }
   function renderHome(v) {
     const sum = window.Elevlogg ? window.Elevlogg.summary() : null;
     const nStud = S.classes.reduce((a, k) => a + k.students.length, 0);
@@ -395,7 +427,8 @@
       <section class="card home-hero"><h2 class="h">Välkommen</h2>
         <p class="muted">${S.classes.length} ${S.classes.length === 1 ? 'klass' : 'klasser'} · ${nStud} elever · ${S.rooms.length} ${S.rooms.length === 1 ? 'klassrum' : 'klassrum'}. Allt sparas bara här i webbläsaren.</p>
         ${S.classes.length ? '' : '<p>Ny här? Börja med att lägga in ett klassrum och en klass – eller <button class="btn" data-action="sample">prova med exempeldata</button></p>'}
-        ${S.classes.length ? homeBackup() : ''}</section>
+        ${S.classes.length ? homeBackup() : ''}
+        <p class="home-bk ok" id="home-storage"><span class="muted">🗄️ Lagring …</span></p></section>
       <div class="home-grid">
         ${tile('elevlogg', '📝', 'Elevlogg', 'Skriv upp vad som händer under lektionen – positivt och negativt – och se mönster per elev, klass och vecka.',
           sum && sum.loaded ? `<span class="ht-stats">${sum.today ? `<i>${sum.today} idag</i>` : ''}${sum.follow ? `<i class="warn">⚑ ${sum.follow} att följa upp</i>` : ''}${sum.rel ? `<i class="rel">🤝 ${sum.rel} att bygga relation med</i>` : ''}${sum.ladder ? `<i class="warn">📶 ${sum.ladder} förslag från trappan</i>` : ''}${sum.attn ? `<i class="sun">☀️ ${sum.attn} med bara negativt</i>` : ''}</span>` : '')}
@@ -410,6 +443,7 @@
         ${tile('guider', '📖', 'Guider', 'Steg-för-steg-hjälp för allt i appen.')}
       </div>
     </div>`;
+    setTimeout(fillStorage, 0);
   }
 
   // ---------- Rendering ----------
@@ -1497,6 +1531,7 @@ Saga, t, med: Alva; en tjej</pre>
       if (a === 'connect') { if (window.Elevlogg && window.Elevlogg.setView) window.Elevlogg.setView('obsidian'); ui.tab = 'elevlogg'; render(); window.scrollTo(0, 0); }
       if (a === 'allow') O.reconnect().then(render);
       if (a === 'now') O.writeBackup().then(render);
+      if (a === 'persist') navigator.storage.persist().then(ok => { toast(ok ? 'Appens data är skyddad mot automatisk rensning.' : 'Webbläsaren sa nej just nu. Det brukar gå när du har använt appen ett tag, eller om du installerar den som app (ikonen i adressfältet).'); fillStorage(); });
       return;
     }
     const go = t.closest('[data-go]');

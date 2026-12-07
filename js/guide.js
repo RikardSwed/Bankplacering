@@ -616,6 +616,7 @@ Noah, k, med!: en kille</pre>
         ${fig('logg-sakerhetskopia', 'Säkerhetskopiorna i valvet.')}
         <h3 id="g-logg-data">Var sparas loggen?</h3>
         <p>Elevloggen sparas <b>bara i webbläsaren på din dator</b>, som resten av appen – inget skickas någonstans. Den ingår i den automatiska säkerhetskopian i valvet och i säkerhetskopian under <b>Data</b>. Under ⚙️ Inställningar kan du också ladda ner bara elevloggen. Spara kopior på ett säkert ställe: de innehåller anteckningar om eleverna.</p>
+        <p><b>Hur mycket plats finns?</b> Startsidan visar <i>🗄️ Lagring</i>. Klasser, placeringar och inställningar ligger i en liten lagring med en gräns på ca 5 MB – och den delas med andra appar på samma github.io-adress. Elevloggen och bedömningarna ligger i en mycket större lagring. Raden blir gul om den lilla lagringen är mer än 60 % full. Klicka på <i>Skydda mot rensning</i> så rensar webbläsaren aldrig appens data när datorn får ont om plats.</p>
         ${tip('Elevloggen är för dina egna minnesanteckningar. Följ skolans rutiner för sådant som ska dokumenteras eller rapporteras vidare.', 'warn')}`
     },
     {
