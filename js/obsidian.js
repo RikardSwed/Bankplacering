@@ -669,8 +669,17 @@
     const w = await fh.createWritable(); await w.write(text); await w.close();
   }
   async function readIfExists(path) { try { return await (await (await fileAt(path)).getFile()).text(); } catch (e) { return null; } }
+  // Tar bort en fil som appen själv har skrivit (säkerhetskopian tas innan, av den som anropar)
+  async function removeFile(path) {
+    const parts = path.split('/');
+    let d = root;
+    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+    await d.removeEntry(parts[parts.length - 1]);
+  }
+  // Länk med hela sökvägen, så att den pekar rätt även om två filer heter likadant
+  const wikiLink = (path, alias) => '[[' + path.replace(/\.md$/i, '') + '|' + (alias || baseName(path)) + ']]';
   const vault = {
-    ok: () => !!root && perm === 'granted', connected: () => !!root, writeNew, readIfExists,
+    ok: () => !!root && perm === 'granted', connected: () => !!root, writeNew, readIfExists, removeFile, wikiLink,
     linkOf: sid => cfg().links[sid] || null, baseName,
     readText: async path => (await (await fileAt(path)).getFile()).text(),
     writeText, backupStudentFile, readTypes, writeTypes,

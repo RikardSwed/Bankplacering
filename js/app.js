@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.1.1';
   const CHANGELOG = [
+    { v: '3.1.1', date: '2026-12-07', items: [
+      'Bedömningsfilerna heter nu <Elev> – <uppgift>.md, så att de aldrig får samma namn som elevfilen.',
+      'Länken till eleven skrivs med hela sökvägen.',
+      'Filer med det gamla namnet byts ut automatiskt när du skriver igen, och en kopia sparas först.'
+    ] },
     { v: '3.1.0', date: '2026-12-05', items: [
       'Bedömning omgång 2: <b>klistra in Claudes svar</b>, granska och ändra betyg, nivå, delpoäng och feedback, och <b>skriv till Obsidian</b> – en bedömningsfil per elev (länkad till eleven), fältet <i>Text – uppgiften</i> och profilfälten <i>Skriv content/structure/sentences/words</i> i elevfilen, och klassanalysen som egen fil.',
       'Bedömning: en lista med ord som alltid byts ut i alla uppgifter (skola, kommun, byar). Skolans namn från Trelson läggs till automatiskt.',

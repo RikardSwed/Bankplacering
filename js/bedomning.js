@@ -501,7 +501,7 @@ ${FORMAT}
   function assessmentMd(t, s, it, full, link) {
     const k = klassOf(t), dec = decoder(t);
     const stageLbl = (STAGES.find(x => x[0] === t.stage) || [, t.stage])[1];
-    const L = ['---', 'typ: bedömning', `elev: "[[${link ? V().baseName(link) : full}]]"`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
+    const L = ['---', 'typ: bedömning', `elev: ${JSON.stringify(link ? V().wikiLink(link) : '[[' + full + ']]')}`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
     if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
     L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
     if (it.grade) L.push(`betyg: ${it.grade}`);
@@ -530,10 +530,18 @@ ${FORMAT}
     st.writing = true; B().render();
     for (const s of rows) {
       const it = items[s.code], link = v.linkOf(s.sid), full = nameOfSid(s.sid);
-      const path = `${folder}/${sub}/${safeName(full)}.md`;
+      // Filnamnet får uppgiften i sig, så att det aldrig heter samma sak som elevfilen
+      const path = `${folder}/${sub}/${safeName(full)} – ${sub}.md`;
+      const oldPath = `${folder}/${sub}/${safeName(full)}.md`;
       try {
         const old = await v.readIfExists(path);
         if (old !== null) res.backup = await v.backupStudentFile(stamp, path, old);
+        // Äldre namn (v3.1.0): samma namn som elevfilen – kopiera och ta bort
+        const legacy = await v.readIfExists(oldPath);
+        if (legacy !== null && /^typ:\s*bedömning\s*$/m.test(legacy)) {
+          res.backup = await v.backupStudentFile(stamp, oldPath, legacy);
+          await v.removeFile(oldPath); res.renamed = (res.renamed || 0) + 1;
+        }
         await v.writeNew(path, assessmentMd(t, s, it, full, link));
         res.files++;
         if (link) {
@@ -640,7 +648,7 @@ ${FORMAT}
       </div>
       <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${rows.length === 1 ? 'bedömning' : 'bedömningar'} till Obsidian`}</button>
       ${t.written ? `<p class="small muted">Senast skrivet ${esc(new Date(t.written.at).toLocaleString('sv-SE').slice(0, 16))}: ${t.written.files} bedömningsfiler, ${t.written.students} elevfiler.</p>` : ''}
-      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} bedömningsfiler, ${d.students} elevfiler${d.klass ? ', klassanalys' : ''}.${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
+      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} bedömningsfiler, ${d.students} elevfiler${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
     </section>`;
   }
 
