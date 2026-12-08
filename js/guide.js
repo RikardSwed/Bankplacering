@@ -711,6 +711,9 @@ Noah, k, med!: en kille</pre>
           <li>I steg 6 skrivs en <b>feedbackfil</b> per elev: feedbacken, en <b>uppföljningslista</b> med kryssrutor där du bockar av när eleven har rättat, och antal markeringar per kod (<i>WC V</i>, <i>WC SP</i> …) för Bases. Elevfilen ändras inte.</li>
           <li>Klassanalysen räknar vilka koder som är vanligast i klassen – bra underlag för nästa genomgång.</li>
         </ul>
+        <h3 id="g-bed-paragraphs">Formativ feedback – Paragraphs</h3>
+        <p>Välj <i>Fokus: Paragraphs</i> och nivå (just nu <i>Åk 7–8</i>). Claude går igenom styckets delar med samma begrepp som i genomgången <i>Writing Strong Paragraphs</i>: topic sentence, supporting sentences, att alla meningar håller sig till ämnet, concluding sentence, linking words och nytt stycke för ny huvudidé. Det som fungerar får ✓ och ett citat, det som kan bli bättre får → och ett tips, och sist kommer <i>Next step</i>. Varje del får 0–2 (saknas, delvis, fungerar), som du kan ändra i granskningen. Feedbackfilen får egenskaperna <i>Par topic</i>, <i>Par support</i> …, uppföljningslistan tar med delarna som inte fungerar än, och klassanalysen visar hur många som klarar varje del.</p>
+        ${tip('Läs in texterna som Word-filer (zip från Drive) när fokus är stycken. I en Trelson-PDF kan styckeindelningen vara gissad.', 'warn')}
         ${tip('Kopiera ur Obsidian i läsläget (inte redigeringsläget) – då följer kursiv och fetstil med när du klistrar in i Google Docs.')}`
     },
     {

@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.4.0';
+  const APP_VERSION = '3.5.0';
   const CHANGELOG = [
+    { v: '3.5.0', date: '2026-12-07', items: [
+      'Formativ feedback kan nu ha fokus Paragraphs (åk 7–8): topic sentence, supporting sentences, on topic, concluding sentence, linking words och nytt stycke – med samma begrepp som i genomgången.',
+      'Varje del får 0–2 (saknas, delvis, fungerar), som kan ändras i granskningen och skrivs som egenskaper (Par topic …) i feedbackfilen.',
+      'Klassanalysen visar hur många elever som klarar varje del.'
+    ] },
     { v: '3.4.0', date: '2026-12-07', items: [
       'Formativ feedback med Writing checklist: Claude citerar meningen med felet i fetstil och skriver koden under, utan att ge svaret.',
       'Välj koder, högsta antal markeringar, korta tips och positiv mening per uppgift.',

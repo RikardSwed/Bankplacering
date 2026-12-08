@@ -81,7 +81,31 @@
     ['Prep', 'preposition', 'Preposition: another preposition is needed (in, of, to, on, by, at).'],
     ['WO', 'word order', 'Word order: change the order of the words – read aloud and listen (Later on, Shaun takes his bag – not "Later on takes Shaun his bag").']
   ];
-  const fbDefaults = () => ({ codes: Object.fromEntries(CHECKLIST.map(c => [c[0], true])), max: 8, hints: true, praise: false, teacher: true, klass: true });
+  const fbDefaults = () => ({ area: 'checklist', level: 'y78', codes: Object.fromEntries(CHECKLIST.map(c => [c[0], true])), max: 8, hints: true, praise: false, teacher: true, klass: true });
+  // Fokusområden för formativ feedback. Varje område kan ha flera nivåer (just nu åk 7–8).
+  const FOCUS = { checklist: 'Writing checklist (grammatik, koder)', paragraphs: 'Paragraphs (stycken)' };
+  const LEVELS = { y78: 'Åk 7–8' };
+  // Paragraphs – samma begrepp som i genomgången "Writing Strong Paragraphs" (åk 7–8)
+  const PARTS = [
+    ['topic', 'Topic', 'Topic sentence', 'Par topic'],
+    ['support', 'Support', 'Supporting sentences', 'Par support'],
+    ['ontopic', 'On topic', 'All sentences stay on topic', 'Par on topic'],
+    ['ending', 'Ending', 'Concluding sentence', 'Par ending'],
+    ['linking', 'Linking', 'Linking words', 'Par linking'],
+    ['newpar', 'Paragraphs', 'New paragraph for a new main idea', 'Par paragraphs']
+  ];
+  const PAR_THEORY = {
+    y78: `A paragraph is a group of sentences about one main idea. Start a new paragraph when you move to a new main idea. A clear paragraph helps your reader follow your thoughts.
+Three parts of a paragraph:
+1. TOPIC SENTENCE – introduce your main idea. What is the paragraph about? (Reading is a great way to relax.)
+2. SUPPORTING SENTENCES – explain your idea. Give reasons, details or examples. (A good book can help you forget about a stressful day. For example, you can read an adventure story before going to bed.)
+3. CONCLUDING SENTENCE – finish the idea or remind the reader why it matters. (That is why reading can be a good way to end the day.)
+Useful sentence starters – Topic: One important thing is … / I think … / A good friend … · Support: This is because … / For example, … / Another reason is … · Ending: Overall, … / That is why …
+Remember: one paragraph, one main idea. In the exercises the students always ended with a concluding sentence; in other texts a separate concluding sentence is not always needed.
+The students' own checklist: One clear main idea · Details or examples · A clear ending · All sentences stay on topic · Capital letters and full stops. Extra challenge: a second paragraph about a different aspect of the same topic, with a new topic sentence.`
+  };
+  const isPar = t => isForm(t) && fbOf(t).area === 'paragraphs';
+  const PAR_LBL = ['saknas', 'delvis', 'fungerar'];
   const isForm = t => t && t.mode === 'formativ';
   const fbOf = t => { t.fb = Object.assign(fbDefaults(), t.fb || {}); return t.fb; };
   function newTask(mode) {
@@ -471,6 +495,54 @@ ${f.klass ? '(=== KLASS === sist)' : ''}
 ### TEXTER
 `;
   }
+  function parHead(t, i, n, qs) {
+    const f = fbOf(t);
+    const pdf = t.subs.some(s => s.source === 'trelson' && !s.skip);
+    return `### UPPDRAG – formativ feedback: Paragraphs (${LEVELS[f.level] || f.level})${n > 1 ? ` (paket ${i + 1} av ${n})` : ''}
+Det här är **formativ feedback under pågående arbete – inget betyg**. Klassen har haft en genomgång om hur man skriver bra stycken och gjort övningar. Nu ska eleverna förbättra sina egna texter. Feedbacken ska visa vad som fungerar och vad eleven kan göra bättre – med **samma begrepp och samma enkla språk som i genomgången**, så att det blir enhetligt.
+
+**Årskurs:** ${stageText(t)}
+**Uppgift:** ${t.name || '–'}${t.textType ? `\n**Texttyp:** ${t.textType}` : ''}
+**Uppgiftsbeskrivning:**
+${t.instruction ? t.instruction.trim() : '(ingen angiven)'}
+${t.focus ? `\n**Extra fokus:** ${t.focus}\n` : ''}${qs.length ? `\n**Uppgiftens frågor/rubriker** (står kvar i elevernas dokument och är markerade som ⟦Q1⟧ osv. – det är inte elevens text):\n${qs.map(q => `${q.id}: ${q.text}`).join('\n')}\n` : ''}
+**Genomgången eleverna har fått (använd de här begreppen):**
+${PAR_THEORY[f.level] || PAR_THEORY.y78}
+
+**Bedöm de här delarna** (0 = saknas eller fungerar inte, 1 = delvis, 2 = fungerar):
+${PARTS.map(p => `- **${p[2]}**`).join('\n')}
+
+**Gör så här för varje text:**
+- Skriv till eleven på **enkel engelska** ("you"), kort och personligt – inte AI-ton.
+- Gå igenom delarna i ordning. Börja med det som **fungerar** (✓) och citera elevens egen mening i kursiv. Det som kan bli bättre markeras med →, och då citerar du meningen och säger vad som saknas eller spretar – men **skriv inte om elevens stycke åt hen**. Föreslå högst en *sentence starter* från genomgången.
+- Spretar en supporting sentence från ämnet: citera den och fråga om den hör till huvudidén.
+- Har texten flera stycken: säg om en ny huvudidé får ett nytt stycke. Är texten ett enda långt stycke: visa var en ny huvudidé börjar.
+- Avsluta med **Next step:** en konkret sak att göra när eleven förbättrar texten.${f.praise ? '' : ''}
+${f.teacher ? '- **Lärarkommentar** på svenska, 1–3 meningar: vad eleven behöver träna.\n' : ''}${f.klass ? '- **Klassanalys** efter sista paketet: vilka delar klassen klarar och vilka de behöver öva mer på, 2–4 anonymiserade exempel att visa på tavlan (ett bra topic sentence, en mening som spretar …), och förslag på nästa lektionsfokus.\n' : ''}
+**Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). ${pdf ? '**Obs: några texter kommer från en PDF, och där kan styckeindelningen vara rekonstruerad.** Var försiktig med att kommentera var stycken börjar i dem.' : 'Styckeindelningen kommer från elevernas egna dokument.'}${n > 1 && i < n - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
+
+**Svara exakt i det här formatet, ett block per text:**
+=== T01 ===
+Status: Topic 2; Support 1; On topic 2; Ending 0; Linking 1; Paragraphs 2
+--- Feedback ---
+**Topic sentence** ✓
+*Playing football is my favourite hobby.* Clear – I know what the paragraph is about.
+
+**Supporting sentences** →
+You give one reason. Can you add an example? Try *For example, …*
+
+**All sentences stay on topic** ✓
+…
+
+**Concluding sentence** →
+Your paragraph stops suddenly. Finish the idea – try *That is why …*
+
+**Next step:** …${f.teacher ? '\n--- Lärarkommentar ---\n…' : ''}
+${f.klass ? '(=== KLASS === sist)' : ''}
+
+### TEXTER
+`;
+  }
   function packages(t) {
     const roster = nameIndex(t);
     const subs = t.subs.filter(s => s.sid !== 'skip' && !s.skip).slice().sort((a, b) => a.code.localeCompare(b.code));
@@ -480,7 +552,7 @@ ${f.klass ? '(=== KLASS === sist)' : ''}
     const usedQ = new Set();
     const bodies = chunks.map(ch => ch.map(s => { const a = anonSub(t, s, roster); (a.text.match(/⟦Q\d+⟧/g) || []).forEach(x => usedQ.add(x.slice(1, -1))); return `=== ${s.code} === (ca ${s.studentWords || 0} ord elevtext)\n${a.text}`; }).join('\n\n'));
     const qs = t.questions.filter(q => usedQ.has(q.id));
-    if (isForm(t)) return chunks.map((ch, i) => formHead(t, i, chunks.length, qs) + bodies[i]);
+    if (isForm(t)) return chunks.map((ch, i) => (isPar(t) ? parHead : formHead)(t, i, chunks.length, qs) + bodies[i]);
     return chunks.map((ch, i) => {
       const head = `### UPPDRAG – bedömning av elevtexter${chunks.length > 1 ? ` (paket ${i + 1} av ${chunks.length})` : ''}
 Bedöm texterna enligt Skolverkets principer för engelska (skriftlig produktion och interaktion), som vi har kommit fram till i analysen av åk 6 och åk 9:
@@ -522,6 +594,8 @@ ${FORMAT}
       const it = { code: id, grade: field(/^\s*Betyg:\s*([A-F])\b/mi).toUpperCase(), level: num(/^\s*Nivå:\s*(\d+(?:[.,]\d+)?)/mi), skill: num(/^\s*Färdighet(?:\s*åk\s*9)?:\s*(\d+(?:[.,]\d+)?)/mi),
         conf: field(/^\s*Säkerhet:\s*([^\n|]+)/mi).toLowerCase(), note: field(/^\s*Elevtext:\s*(.+)$/mi), areas: {} };
       const omr = field(/^\s*Områden:\s*(.+)$/mi);
+      const stat = field(/^\s*Status:\s*(.+)$/mi);
+      if (stat) { it.parts = {}; PARTS.forEach(([key, short]) => { const m = new RegExp('\\b' + short.replace(' ', '\\s*') + '\\s*[:=]?\\s*([0-2])', 'i').exec(stat); if (m) it.parts[key] = +m[1]; }); }
       PROFILE.forEach(([key, , label]) => { const m = new RegExp(label.replace(/\s*&\s*/, '\\s*&\\s*') + '\\s*[:=]?\\s*(\\d)', 'i').exec(omr); if (m) it.areas[key] = +m[1]; });
       for (let j = 1; j < sec.length; j += 2) {
         const name = sec[j].toLowerCase(), txt = (sec[j + 1] || '').trim();
@@ -615,13 +689,16 @@ ${FORMAT}
     const ms = marks(it.feedback), n = countCodes(ms);
     const L = ['---', 'typ: feedback', `elev: ${JSON.stringify(link ? V().wikiLink(link) : '[[' + full + ']]')}`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
     if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
-    L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`, 'feedback: Writing checklist', `markeringar: ${ms.length}`);
-    CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); });
+    const par = isPar(t), pp = it.parts || {};
+    L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
+    if (par) { L.push('feedback: Paragraphs'); PARTS.forEach(([key, , , prop]) => { if (pp[key] != null) L.push(`${prop}: ${pp[key]}`); }); }
+    else { L.push('feedback: Writing checklist', `markeringar: ${ms.length}`); CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); }); }
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
     L.push('## Till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '');
     if (it.praise) L.push(dec(it.praise), '');
     L.push(dec(it.feedback || ''), '');
-    if (ms.length) L.push('## Uppföljning', '*Bocka av när eleven har rättat.*', ...ms.map(m => `- [ ] **${m.code}** – ${m.bold || m.quote.replace(/\*/g, '')}`), '');
+    if (par) { const todo = PARTS.filter(([key]) => pp[key] != null && pp[key] < 2); if (todo.length) L.push('## Uppföljning', '*Bocka av när eleven har förbättrat.*', ...todo.map(([key, , label]) => `- [ ] **${label}** (${PAR_LBL[pp[key]]})`), ''); }
+    else if (ms.length) L.push('## Uppföljning', '*Bocka av när eleven har rättat.*', ...ms.map(m => `- [ ] **${m.code}** – ${m.bold || m.quote.replace(/\*/g, '')}`), '');
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
     if (it.note) L.push(`*Om texten:* ${dec(it.note)}`, '');
     L.push('## Elevens text', studentTextMd(s), '');
@@ -653,7 +730,10 @@ ${FORMAT}
       try {
         const k = klassOf(t);
         const sorted = CHECKLIST.map(c => c[0]).filter(c => tot[c]).sort((a, b) => tot[b] - tot[a]);
-        const md = ['---', 'typ: klassanalys', 'feedback: Writing checklist', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...sorted.map(c => `${WC(c)}: ${tot[c]}`), '---',
+        const parTable = () => ['## Delarna i klassen', `*${rows.length} texter. Antal elever per nivå.*`, '', '| Del | Fungerar | Delvis | Saknas |', '|---|---|---|---|',
+          ...PARTS.map(([key, , label]) => { const c = [0, 0, 0]; rows.forEach(s => { const v2 = (items[s.code].parts || {})[key]; if (v2 != null) c[v2]++; }); return `| ${label} | ${c[2]} | ${c[1]} | ${c[0]} |`; })];
+        const md = isPar(t) ? ['---', 'typ: klassanalys', 'feedback: Paragraphs', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---',
+          `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...parTable(), '', t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n') : ['---', 'typ: klassanalys', 'feedback: Writing checklist', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...sorted.map(c => `${WC(c)}: ${tot[c]}`), '---',
           `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', '## Koder i klassen', `*${rows.length} texter.*`, '',
           '| Kod | Antal | Elever |', '|---|---|---|',
           ...sorted.map(c => { const who = rows.filter(s => marks(items[s.code].feedback).some(m => m.code === c)).length; return `| ${c} – ${CHECKLIST.find(x => x[0] === c)[1]} | ${tot[c]} | ${who} |`; }), '',
@@ -667,7 +747,7 @@ ${FORMAT}
       let tj = await v.readTypes();
       if (tj !== null) {
         const orig = tj;
-        ['markeringar', ...CHECKLIST.map(c => WC(c[0]))].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
+        ['markeringar', ...CHECKLIST.map(c => WC(c[0])), ...PARTS.map(p => p[3])].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
         if (tj !== orig) { await v.backupStudentFile(stamp, '.obsidian/types.json', orig); await v.writeTypes(tj); }
       }
     } catch (e) { /* typerna är inte nödvändiga */ }
@@ -758,15 +838,16 @@ ${FORMAT}
     const items = t.reply.items;
     const rows = t.subs.filter(s => !s.skip && items[s.code]).sort((a, b) => a.code.localeCompare(b.code));
     st.revOpen = st.revOpen || {};
-    return `<p class="small muted" style="margin-top:12px">Granska och ändra om du vill. <b>📋 Kopiera</b> kopierar feedbacken med kursiv och fetstil, färdig att klistra in i elevens Google-dokument.</p>
+    return `<p class="small muted" style="margin-top:12px">Granska och ändra om du vill.${isPar(t) ? ' Siffrorna: 0 = saknas, 1 = delvis, 2 = fungerar.' : ''} <b>📋 Kopiera</b> kopierar feedbacken med kursiv och fetstil, färdig att klistra in i elevens Google-dokument.</p>
       <div class="bed-rev">${rows.map(s => {
-        const it = items[s.code], ms = marks(it.feedback), n = countCodes(ms);
+        const it = items[s.code], ms = marks(it.feedback), n = countCodes(ms), par = isPar(t), pp = it.parts || {};
         const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
         return `<details class="bed-revrow" data-bed-rev="${s.code}" ${st.revOpen[s.code] ? 'open' : ''}>
           <summary><span class="code">${s.code}</span><span class="rev-name">${who}</span>
-            <span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
+            ${par ? `<span class="rev-areas">${PARTS.map(([key, short, label]) => `<label class="small" title="${esc(label)}: 0 = saknas, 1 = delvis, 2 = fungerar">${short} <input type="number" min="0" max="2" class="numin tiny par-${pp[key] ?? 'x'}" data-bedr="${s.code}|part:${key}" value="${pp[key] ?? ''}"></label>`).join('')}</span>`
+              : `<span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
             <span class="rev-areas">${CHECKLIST.filter(c => n[c[0]]).map(c => `<span class="tag" title="${esc(c[1])}">${c[0]} ${n[c[0]]}</span>`).join('')}</span>
-            ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}
+            ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}`}
             <button class="btn small-btn" data-bed-copyfb="${s.code}" title="Kopiera feedbacken med formatering">📋 Kopiera</button>
           </summary>
           <div class="bed-revbody">
@@ -821,10 +902,10 @@ ${FORMAT}
       ${form ? `<p class="small">För varje elev skrivs en <b>feedbackfil</b> i <code>${esc(folder)}/${esc(dir)}/</code> med:</p>
       <ul class="small">
         <li>feedbacken till eleven, färdig att kopiera till elevens dokument (kopiera i läsläget så följer formateringen med)</li>
-        <li>en <b>uppföljningslista</b> med kryssrutor, så att du kan bocka av när eleven har rättat</li>
-        <li>antalet markeringar per kod (<i>WC V</i>, <i>WC SP</i> …) som egenskaper, för Bases</li>
+        <li>en <b>uppföljningslista</b> med kryssrutor, så att du kan bocka av när eleven har ${isPar(t) ? 'förbättrat' : 'rättat'}</li>
+        <li>${isPar(t) ? 'hur varje del fungerade (<i>Par topic</i>, <i>Par support</i> … 0–2)' : 'antalet markeringar per kod (<i>WC V</i>, <i>WC SP</i> …)'} som egenskaper, för Bases</li>
         <li>lärarkommentaren, elevens text och en länk till eleven. <b>Elevfilen ändras inte.</b></li>
-        ${t.wKlass !== false ? '<li>en <b>klassanalys</b> med vilka koder som är vanligast i klassen</li>' : ''}
+        ${t.wKlass !== false ? `<li>en <b>klassanalys</b> med ${isPar(t) ? 'hur många som klarar varje del' : 'vilka koder som är vanligast i klassen'}</li>` : ''}
       </ul>
       <div class="row gap wrap"><label class="field">Mapp i valvet <input data-bedset="folder" value="${esc(folder)}"></label></div>
       <div class="bed-order"><label class="check"><input type="checkbox" data-bedw="wKlass" ${t.wKlass !== false ? 'checked' : ''}> Klassanalys som egen fil</label></div>` : `<p class="small">För varje elev skrivs:</p>
@@ -873,7 +954,21 @@ ${FORMAT}
   function formOrder(t) {
     const { esc } = B();
     const f = fbOf(t);
-    return `<h4>Writing checklist</h4>
+    const pick = `<div class="row gap wrap">
+          <label class="field">Fokus <select data-bedfbs="area">${Object.entries(FOCUS).map(([k2, l]) => `<option value="${k2}" ${k2 === f.area ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          ${f.area === 'paragraphs' ? `<label class="field">Nivå <select data-bedfbs="level">${Object.entries(LEVELS).map(([k2, l]) => `<option value="${k2}" ${k2 === f.level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        </div>`;
+    if (f.area === 'paragraphs') {
+      const pdf = t.subs.some(x => x.source === 'trelson' && !x.skip);
+      return `<h4>Formativ feedback</h4>${pick}
+        <p class="small muted">Claude går igenom styckets delar med samma begrepp som i genomgången <i>Writing Strong Paragraphs</i> – topic sentence, supporting sentences, att alla meningar håller sig till ämnet, concluding sentence, linking words och nytt stycke för ny huvudidé. Det som fungerar får ✓ och ett citat, det som kan bli bättre får → och ett tips, och sist kommer <i>Next step</i>. Claude skriver inte om elevens stycke.</p>
+        ${pdf ? '<p class="small warn-text">Några texter kommer från en Trelson-PDF. Där kan styckeindelningen vara gissad – läs hellre in Word-filer från Drive när fokus är stycken.</p>' : ''}
+        <div class="bed-order">
+          <label class="check"><input type="checkbox" data-bedfb="teacher" ${f.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
+          <label class="check"><input type="checkbox" data-bedfb="klass" ${f.klass ? 'checked' : ''}> Klassanalys</label>
+        </div>`;
+    }
+    return `<h4>Formativ feedback</h4>${pick}
         <p class="small muted">Claude citerar meningen i kursiv med felet i fetstil och skriver koden under${f.hints ? ', med ett kort tips som inte avslöjar svaret' : ''}. Eleven får själv rätta.</p>
         <div class="bed-order bed-codes">${CHECKLIST.map(([c, name, desc]) => `<label class="check" title="${esc(desc)}"><input type="checkbox" data-bedfb="code:${c}" ${f.codes[c] ? 'checked' : ''}> <b>${c}</b> ${name}</label>`).join('')}</div>
         <div class="row gap wrap">
@@ -901,7 +996,7 @@ ${FORMAT}
     v.innerHTML = `<div class="wrap bed">
       <div class="row between wrap"><button class="btn ghost" data-bed="back">← Alla uppgifter</button><button class="btn ghost small-btn" data-bed="delete">🗑 Ta bort uppgiften</button></div>
       <section class="card"><h2 class="h">${isForm(t) ? '🖊️' : '📝'} ${esc(t.name || 'Ny uppgift')}</h2>
-        <div class="row gap wrap"><label class="field">Typ <select data-bedmode><option value="" ${isForm(t) ? '' : 'selected'}>Bedömning med betyg (summativ)</option><option value="formativ" ${isForm(t) ? 'selected' : ''}>Formativ feedback – Writing checklist</option></select></label></div>
+        <div class="row gap wrap"><label class="field">Typ <select data-bedmode><option value="" ${isForm(t) ? '' : 'selected'}>Bedömning med betyg (summativ)</option><option value="formativ" ${isForm(t) ? 'selected' : ''}>Formativ feedback (utan betyg)</option></select></label></div>
         <h3 class="h3">1. Uppgift</h3>
         <div class="row gap wrap">
           <label class="field grow">Namn <input data-bedf="name" value="${esc(t.name)}" placeholder="t.ex. A letter to my teacher"></label>
@@ -946,7 +1041,7 @@ ${FORMAT}
         <div class="row gap wrap"><button class="btn primary" data-bed="new" ${S.classes.length ? '' : 'disabled'}>+ Ny bedömning</button><button class="btn" data-bed="newform" ${S.classes.length ? '' : 'disabled'} title="Feedback under pågående arbete, utan betyg">+ Ny formativ feedback</button></div>
         <p class="small muted"><b>Bedömning</b> ger betyg, nivå och feedback. <b>Formativ feedback</b> markerar fel med koderna i Writing checklist, så att eleven själv får rätta – inget betyg.</p>
       </section>
-      ${tasks.length ? `<section class="card"><h3 class="h3">Uppgifter</h3><div class="bed-list">${tasks.slice().sort((a, b) => (b.updated || b.created).localeCompare(a.updated || a.created)).map(t => `<button class="bed-item" data-bed-open="${t.id}"><b>${isForm(t) ? '🖊️ ' : ''}${esc(t.name || 'Namnlös uppgift')}${isForm(t) ? ' <span class="tag">formativ</span>' : ''}</b><span class="small muted">${esc(kn(t.classId))} · ${t.subs.length} texter · ${esc(new Date(t.created).toLocaleDateString('sv-SE'))}</span></button>`).join('')}</div></section>` : ''}
+      ${tasks.length ? `<section class="card"><h3 class="h3">Uppgifter</h3><div class="bed-list">${tasks.slice().sort((a, b) => (b.updated || b.created).localeCompare(a.updated || a.created)).map(t => `<button class="bed-item" data-bed-open="${t.id}"><b>${isForm(t) ? '🖊️ ' : ''}${esc(t.name || 'Namnlös uppgift')}${isForm(t) ? ` <span class="tag">formativ · ${isPar(t) ? 'Paragraphs' : 'Writing checklist'}</span>` : ''}</b><span class="small muted">${esc(kn(t.classId))} · ${t.subs.length} texter · ${esc(new Date(t.created).toLocaleDateString('sv-SE'))}</span></button>`).join('')}</div></section>` : ''}
     </div>`;
   }
   function subList(t, k, anon) {
@@ -1115,7 +1210,8 @@ ${FORMAT}
       const [code, f] = tg.dataset.bedr.split('|');
       if (code === 'KLASS') { t.reply.klass = tg.value; persist(t); return true; }
       const it = t.reply && t.reply.items[code]; if (!it) return true;
-      if (f.startsWith('area:')) { it.areas = it.areas || {}; const n = tg.value === '' ? null : Math.max(0, Math.min(3, +tg.value)); it.areas[f.slice(5)] = n; }
+      if (f.startsWith('part:')) { it.parts = it.parts || {}; it.parts[f.slice(5)] = tg.value === '' ? null : Math.max(0, Math.min(2, +tg.value)); }
+      else if (f.startsWith('area:')) { it.areas = it.areas || {}; const n = tg.value === '' ? null : Math.max(0, Math.min(3, +tg.value)); it.areas[f.slice(5)] = n; }
       else if (f === 'level') it.level = tg.value === '' ? null : Math.max(1, Math.min(10, +tg.value));
       else it[f] = tg.value;
       it.edited = true; persist(t); if (isForm(t) && (f === 'feedback' || f === 'praise')) B().render(); return true;
@@ -1124,6 +1220,7 @@ ${FORMAT}
     if (tg.matches('[data-bedw]')) { t[tg.dataset.bedw] = tg.checked; persist(t); B().render(); return true; }
     if (tg.matches('[data-bed-closed]')) { readOpenRev(); st.closedOk = tg.checked; B().render(); return true; }
     if (tg.matches('[data-bedmode]')) { t.mode = tg.value || undefined; if (isForm(t)) fbOf(t); persist(t); B().render(); return true; }
+    if (tg.matches('[data-bedfbs]')) { fbOf(t)[tg.dataset.bedfbs] = tg.value; persist(t); B().render(); return true; }
     if (tg.matches('[data-bedfb]')) {
       const f = fbOf(t), key = tg.dataset.bedfb;
       if (key.startsWith('code:')) f.codes[key.slice(5)] = tg.checked;
