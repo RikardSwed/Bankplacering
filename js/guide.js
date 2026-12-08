@@ -702,7 +702,16 @@ Noah, k, med!: en kille</pre>
         </ul>
         ${fig('bed-skriv', 'Inställningar för skrivningen.')}
         ${tip('Precis som för resultaten: stäng Obsidian helt innan du skriver. Appen tar en kopia av varje fil den ändrar, och ändrar bara de fält som står ovan i elevfilerna. Elever som inte är kopplade till en elevfil får bara bedömningsfilen.', 'warn')}
-        <p><b>Färdighet åk 9</b> är samma text placerad på åk 9-skalan, utan glidande skala. Ett C i åk 7 och ett C i åk 8 ser lika ut som betyg, men färdigheten visar om eleven faktiskt har blivit bättre.</p>`
+        <p><b>Färdighet åk 9</b> är samma text placerad på åk 9-skalan, utan glidande skala. Ett C i åk 7 och ett C i åk 8 ser lika ut som betyg, men färdigheten visar om eleven faktiskt har blivit bättre.</p>
+        <h3 id="g-bed-formativ">Formativ feedback – Writing checklist</h3>
+        <p>Välj <b>+ Ny formativ feedback</b> (eller byt <i>Typ</i> överst i en uppgift). Texterna läses in och anonymiseras som vanligt, men Claude sätter <b>inget betyg</b>. I stället citeras meningar ur elevens text i kursiv, med felet i <b>fetstil</b>, och under står koden ur Writing checklist – <i>V, CL, AP, SP, S, F, Prep, WO</i> – ibland med ett kort tips. Eleven får själv lista ut vad som ska rättas.</p>
+        <ul>
+          <li>Under <i>Writing checklist</i> väljer du vilka koder som ska användas och hur många markeringar en text högst får.</li>
+          <li>I steg 5 kopierar <b>📋 Kopiera</b> feedbacken med kursiv och fetstil – klistra in den direkt i elevens Google-dokument.</li>
+          <li>I steg 6 skrivs en <b>feedbackfil</b> per elev: feedbacken, en <b>uppföljningslista</b> med kryssrutor där du bockar av när eleven har rättat, och antal markeringar per kod (<i>WC V</i>, <i>WC SP</i> …) för Bases. Elevfilen ändras inte.</li>
+          <li>Klassanalysen räknar vilka koder som är vanligast i klassen – bra underlag för nästa genomgång.</li>
+        </ul>
+        ${tip('Kopiera ur Obsidian i läsläget (inte redigeringsläget) – då följer kursiv och fetstil med när du klistrar in i Google Docs.')}`
     },
     {
       id: 'g-data', icon: '🗂️', title: 'Säkerhetskopia och flera datorer', lead: 'Var allt sparas och hur du flyttar det.',

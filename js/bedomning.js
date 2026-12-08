@@ -70,7 +70,21 @@
     ingen: { label: 'Ingen elevfeedback', desc: 'Bara betyg och lärarkommentar' }
   };
   const AREAS = ['Content & task', 'Structure & flow', 'Sentences & grammar', 'Words & spelling'];
-  function newTask() {
+  // Writing checklist – Rikards kodsystem för formativ feedback (samma koder som eleverna känner till)
+  const CHECKLIST = [
+    ['V', 'verb', 'Verb: tense and form. Present tense for things that happen regularly; base form except third person singular (he, she, it: she works, he says); progressive form when something is going on (What are you doing? I\'m washing my car).'],
+    ['CL', 'capital letter', 'Capital letter: I, names, places, months, weekdays, nationalities and languages.'],
+    ['AP', 'apostrophe', 'Apostrophe: possessive (singular: the girl\'s pants; plural: the girls\' pants) and contractions (don\'t, haven\'t, shouldn\'t).'],
+    ['SP', 'spelling', 'Spelling, including easily confused words: to/too, were/where, then/than, which/witch.'],
+    ['S', 'sentence', 'Sentence: incomplete sentences, and whole clauses joined with only a comma (I am happy, I\'m sad) instead of a conjunction or a full stop. Do not start with a subordinate conjunction (while, as, because) without a full main clause.'],
+    ['F', 'form', 'Form: another form of the word is needed, e.g. a/an (it is the sound, not the letter: a union, an X-ray), singular/plural, adjective/adverb.'],
+    ['Prep', 'preposition', 'Preposition: another preposition is needed (in, of, to, on, by, at).'],
+    ['WO', 'word order', 'Word order: change the order of the words – read aloud and listen (Later on, Shaun takes his bag – not "Later on takes Shaun his bag").']
+  ];
+  const fbDefaults = () => ({ codes: Object.fromEntries(CHECKLIST.map(c => [c[0], true])), max: 8, hints: true, praise: false, teacher: true, klass: true });
+  const isForm = t => t && t.mode === 'formativ';
+  const fbOf = t => { t.fb = Object.assign(fbDefaults(), t.fb || {}); return t.fb; };
+  function newTask(mode) {
     const S = B().S;
     const k = S.classes.find(x => x.id === (B().ui.lastClass || '')) || S.classes[0] || null;
     const t = {
@@ -78,6 +92,7 @@
       order: { grade: true, level: true, studentFb: 'kort', strengths: 2, improve: 1, quotes: true, example: true, studentLang: 'engelska', teacher: true, klass: true },
       subs: [], questions: [], anon: { replace: {}, keep: {}, sentKeep: {}, sentDrop: {} }, perPackage: 30, sent: {}, fieldName: ''
     };
+    if (mode === 'formativ') { t.mode = 'formativ'; t.fb = fbDefaults(); }
     tasks.unshift(t); st.taskId = t.id; persist(t);
     return t;
   }
@@ -420,6 +435,42 @@ Elevtext: (bara om något är oklart – t.ex. var eleven skrivit mellan frågor
 --- Lärarkommentar ---
 …
 (=== KLASS === sist, om klassanalys är beställd)`;
+  function formHead(t, i, n, qs) {
+    const f = fbOf(t);
+    const codes = CHECKLIST.filter(c => f.codes[c[0]]);
+    return `### UPPDRAG – formativ feedback med Writing checklist${n > 1 ? ` (paket ${i + 1} av ${n})` : ''}
+Det här är **formativ feedback under pågående arbete – inget betyg**. Eleverna ska själva hitta och rätta felen. Ge aldrig det rätta svaret.
+
+**Årskurs:** ${stageText(t)}
+**Uppgift:** ${t.name || '–'}${t.textType ? `\n**Texttyp:** ${t.textType}` : ''}
+**Uppgiftsbeskrivning:**
+${t.instruction ? t.instruction.trim() : '(ingen angiven)'}
+${t.focus ? `\n**Fokus just nu:** ${t.focus} – prioritera fel som hör till fokus.\n` : ''}${qs.length ? `\n**Uppgiftens frågor/rubriker** (står kvar i elevernas dokument och är markerade som ⟦Q1⟧ osv. – det är inte elevens text):\n${qs.map(q => `${q.id}: ${q.text}`).join('\n')}\n` : ''}
+**Writing checklist – koderna eleverna känner till${codes.length < CHECKLIST.length ? ' (använd bara dessa)' : ''}:**
+${codes.map(c => `- **${c[0]}** – ${c[2]}`).join('\n')}
+
+**Gör så här för varje text:**
+- Välj ut **högst ${f.max} markeringar**: det som är vanligast i texten eller stör läsaren mest. Upprepas samma fel: markera det en eller två gånger och skriv *(more in your text)* efter koden.
+- Citera **hela meningen** (eller en tydlig del av en lång mening) **ordagrant som eleven skrev**, med stavfel, i kursiv. Sätt det som ska rättas i **fetstil** inuti citatet: *My sister **like** horses.* Saknas ett ord: fetstila orden på var sida om luckan. Komma mellan två huvudsatser (S): fetstila kommat och orden närmast. Ordföljd (WO): fetstila de ord som står i fel ordning.
+- Citatet måste gå att söka fram i elevens dokument. Välj hellre meningar utan [Name] eller [Place].
+- På raden under: **koden**${f.hints ? ', och efter ett tankstreck ett **kort tips** på enkel engelska (högst ca 8 ord) som pekar mot regeln – t.ex. *V – he/she/it* eller *SP – check: too or to?* – men aldrig den rättade formen' : ' – inget mer'}.
+- Bara fel som hör till koderna ovan. Inga betyg, inga omdömen om innehållet.${f.praise ? '\n- Börja med **en kort positiv mening** till eleven (engelska, "you") om något i texten som fungerar.' : ''}
+${f.teacher ? '- **Lärarkommentar** på svenska, 1–3 meningar: vilka mönster eleven har och vad hen behöver träna.\n' : ''}${f.klass ? '- **Klassanalys** efter sista paketet: vilka koder som är vanligast i klassen, 3–5 anonymiserade exempelmeningar att använda i en genomgång, och förslag på nästa lektionsfokus.\n' : ''}
+**Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). Radbrytningar kan vara rekonstruerade från PDF – kommentera inte styckeindelning.${n > 1 && i < n - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
+
+**Svara exakt i det här formatet, ett block per text:**
+=== T01 ===${f.praise ? '\n--- Positivt ---\nYou …' : ''}
+--- Feedback ---
+1. *I **dont** like books.*
+AP${f.hints ? ' – short form of do not' : ''}
+
+2. *My sister **like** horses.*
+V${f.hints ? ' – he/she/it' : ''}${f.teacher ? '\n--- Lärarkommentar ---\n…' : ''}
+${f.klass ? '(=== KLASS === sist)' : ''}
+
+### TEXTER
+`;
+  }
   function packages(t) {
     const roster = nameIndex(t);
     const subs = t.subs.filter(s => s.sid !== 'skip' && !s.skip).slice().sort((a, b) => a.code.localeCompare(b.code));
@@ -429,6 +480,7 @@ Elevtext: (bara om något är oklart – t.ex. var eleven skrivit mellan frågor
     const usedQ = new Set();
     const bodies = chunks.map(ch => ch.map(s => { const a = anonSub(t, s, roster); (a.text.match(/⟦Q\d+⟧/g) || []).forEach(x => usedQ.add(x.slice(1, -1))); return `=== ${s.code} === (ca ${s.studentWords || 0} ord elevtext)\n${a.text}`; }).join('\n\n'));
     const qs = t.questions.filter(q => usedQ.has(q.id));
+    if (isForm(t)) return chunks.map((ch, i) => formHead(t, i, chunks.length, qs) + bodies[i]);
     return chunks.map((ch, i) => {
       const head = `### UPPDRAG – bedömning av elevtexter${chunks.length > 1 ? ` (paket ${i + 1} av ${chunks.length})` : ''}
 Bedöm texterna enligt Skolverkets principer för engelska (skriftlig produktion och interaktion), som vi har kommit fram till i analysen av åk 6 och åk 9:
@@ -473,12 +525,49 @@ ${FORMAT}
       PROFILE.forEach(([key, , label]) => { const m = new RegExp(label.replace(/\s*&\s*/, '\\s*&\\s*') + '\\s*[:=]?\\s*(\\d)', 'i').exec(omr); if (m) it.areas[key] = +m[1]; });
       for (let j = 1; j < sec.length; j += 2) {
         const name = sec[j].toLowerCase(), txt = (sec[j + 1] || '').trim();
-        if (name.startsWith('motiv')) it.motivation = txt; else if (name.startsWith('elevfeed')) it.feedback = txt; else if (name.startsWith('lärar')) it.teacher = txt;
+        if (name.startsWith('motiv')) it.motivation = txt; else if (name.startsWith('elevfeed') || name === 'feedback') it.feedback = txt; else if (name.startsWith('lärar')) it.teacher = txt; else if (name.startsWith('positiv')) it.praise = txt;
       }
       items[id] = it;
     }
     return { items, klass };
   }
+  // Formativ feedback: markeringarna ur feedbacken – citat, det fetstilade och koden
+  const CODE_RE = new RegExp('^\\s*\\(?\\s*(' + CHECKLIST.map(c => c[0]).join('|') + ')\\b', 'i');
+  function marks(fb) {
+    const out = [];
+    const lines = String(fb || '').replace(/\r/g, '').split('\n');
+    let q = null;
+    for (const raw of lines) {
+      const l = raw.trim();
+      if (!l) continue;
+      const m = /^(?:\d+[.)]\s*)?(\*.+\*)\s*$/.exec(l);
+      if (m && /\*\*[^*]+\*\*/.test(m[1])) { q = m[1]; continue; }
+      const c = CODE_RE.exec(l);
+      if (c && q) {
+        const code = CHECKLIST.find(x => x[0].toLowerCase() === c[1].toLowerCase())[0];
+        const bold = (q.match(/\*\*([^*]+)\*\*/g) || []).map(x => x.slice(2, -2).trim()).join(' … ');
+        out.push({ quote: q, code, bold, hint: l.replace(CODE_RE, '').replace(/^\s*\)?\s*[–—:-]?\s*/, '') });
+        q = null;
+      }
+    }
+    return out;
+  }
+  const countCodes = list => { const n = {}; list.forEach(m => { n[m.code] = (n[m.code] || 0) + 1; }); return n; };
+  // Markdown (kursiv/fetstil) → HTML, så att formateringen följer med när man klistrar in i Google Docs
+  function mdHtml(txt) {
+    const { esc } = B();
+    return String(txt || '').replace(/\r/g, '').split('\n').map(l => esc(l).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>')).join('<br>');
+  }
+  function copyRich(md, okMsg) {
+    const plain = String(md || '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1');
+    const done = () => B().toast(okMsg), fail = () => B().toast('Kunde inte kopiera.');
+    try {
+      if (window.ClipboardItem && navigator.clipboard.write) {
+        navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([mdHtml(md)], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]).then(done, () => navigator.clipboard.writeText(plain).then(done, fail));
+      } else navigator.clipboard.writeText(plain).then(done, fail);
+    } catch (e) { fail(); }
+  }
+  const fbText = it => [it.praise, it.feedback].filter(Boolean).join('\n\n');
   function readReply(t, text) {
     const r = parseReply(text);
     const n = Object.keys(r.items).length;
@@ -519,9 +608,79 @@ ${FORMAT}
     L.push('## Elevens text', studentTextMd(s), '');
     return L.join('\n');
   }
+  const WC = code => 'WC ' + code;   // egenskapen med antal markeringar per kod
+  function feedbackMd(t, s, it, full, link) {
+    const k = klassOf(t), dec = decoder(t);
+    const stageLbl = (STAGES.find(x => x[0] === t.stage) || [, t.stage])[1];
+    const ms = marks(it.feedback), n = countCodes(ms);
+    const L = ['---', 'typ: feedback', `elev: ${JSON.stringify(link ? V().wikiLink(link) : '[[' + full + ']]')}`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
+    if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
+    L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`, 'feedback: Writing checklist', `markeringar: ${ms.length}`);
+    CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); });
+    L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
+    L.push('## Till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '');
+    if (it.praise) L.push(dec(it.praise), '');
+    L.push(dec(it.feedback || ''), '');
+    if (ms.length) L.push('## Uppföljning', '*Bocka av när eleven har rättat.*', ...ms.map(m => `- [ ] **${m.code}** – ${m.bold || m.quote.replace(/\*/g, '')}`), '');
+    if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
+    if (it.note) L.push(`*Om texten:* ${dec(it.note)}`, '');
+    L.push('## Elevens text', studentTextMd(s), '');
+    return L.join('\n');
+  }
+  async function writeForm(t) {
+    const v = V(), R = window.Resultat;
+    const items = t.reply.items || {};
+    const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}`;
+    const folder = (cfgB().folder || 'Bedömningar').replace(/\/+$/, ''), sub = safeName(t.name), dir = dirOf(t);
+    const res = { files: 0, students: 0, nolink: [], failed: [], klass: false, backup: '', form: true };
+    const tot = {};
+    st.writing = true; B().render();
+    for (const s of rows) {
+      const it = items[s.code], link = v.linkOf(s.sid), full = nameOfSid(s.sid);
+      const path = `${folder}/${dir}/${safeName(full)} – ${sub}.md`;
+      try {
+        const old = await v.readIfExists(path);
+        if (old !== null) res.backup = await v.backupStudentFile(stamp, path, old);
+        await v.writeNew(path, feedbackMd(t, s, it, full, link));
+        res.files++;
+        if (!link) res.nolink.push(full);
+        const n = countCodes(marks(it.feedback)); Object.keys(n).forEach(c => { tot[c] = (tot[c] || 0) + n[c]; });
+      } catch (e) { res.failed.push(`${full}: ${e.message || e}`); }
+    }
+    if (t.wKlass !== false && (t.reply.klass || rows.length)) {
+      try {
+        const k = klassOf(t);
+        const sorted = CHECKLIST.map(c => c[0]).filter(c => tot[c]).sort((a, b) => tot[b] - tot[a]);
+        const md = ['---', 'typ: klassanalys', 'feedback: Writing checklist', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...sorted.map(c => `${WC(c)}: ${tot[c]}`), '---',
+          `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', '## Koder i klassen', `*${rows.length} texter.*`, '',
+          '| Kod | Antal | Elever |', '|---|---|---|',
+          ...sorted.map(c => { const who = rows.filter(s => marks(items[s.code].feedback).some(m => m.code === c)).length; return `| ${c} – ${CHECKLIST.find(x => x[0] === c)[1]} | ${tot[c]} | ${who} |`; }), '',
+          t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
+        const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
+        const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
+        await v.writeNew(p, md); res.klass = true;
+      } catch (e) { res.failed.push('Klassanalys: ' + (e.message || e)); }
+    }
+    try {
+      let tj = await v.readTypes();
+      if (tj !== null) {
+        const orig = tj;
+        ['markeringar', ...CHECKLIST.map(c => WC(c[0]))].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
+        if (tj !== orig) { await v.backupStudentFile(stamp, '.obsidian/types.json', orig); await v.writeTypes(tj); }
+      }
+    } catch (e) { /* typerna är inte nödvändiga */ }
+    t.written = { at: d.toISOString(), files: res.files, students: 0 };
+    persist(t);
+    st.writing = false; st.done = res; st.closedOk = false;
+    B().render();
+    B().toast(`${res.files} feedbackfiler skrivna.`);
+  }
   async function writeAll(t) {
     const v = V(), R = window.Resultat;
     if (!v || !v.ok() || !t.reply) return;
+    if (isForm(t)) return writeForm(t);
     const items = t.reply.items || {};
     const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
     const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -594,8 +753,35 @@ ${FORMAT}
     </section>
     ${got.length ? writeCard(t) : ''}`;
   }
+  function reviewForm(t) {
+    const { esc } = B();
+    const items = t.reply.items;
+    const rows = t.subs.filter(s => !s.skip && items[s.code]).sort((a, b) => a.code.localeCompare(b.code));
+    st.revOpen = st.revOpen || {};
+    return `<p class="small muted" style="margin-top:12px">Granska och ändra om du vill. <b>📋 Kopiera</b> kopierar feedbacken med kursiv och fetstil, färdig att klistra in i elevens Google-dokument.</p>
+      <div class="bed-rev">${rows.map(s => {
+        const it = items[s.code], ms = marks(it.feedback), n = countCodes(ms);
+        const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
+        return `<details class="bed-revrow" data-bed-rev="${s.code}" ${st.revOpen[s.code] ? 'open' : ''}>
+          <summary><span class="code">${s.code}</span><span class="rev-name">${who}</span>
+            <span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
+            <span class="rev-areas">${CHECKLIST.filter(c => n[c[0]]).map(c => `<span class="tag" title="${esc(c[1])}">${c[0]} ${n[c[0]]}</span>`).join('')}</span>
+            ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}
+            <button class="btn small-btn" data-bed-copyfb="${s.code}" title="Kopiera feedbacken med formatering">📋 Kopiera</button>
+          </summary>
+          <div class="bed-revbody">
+            ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
+            <div class="bed-fbprev">${mdHtml(fbText(it))}</div>
+            ${it.praise !== undefined ? `<label class="field">Positivt<textarea rows="2" data-bedr="${s.code}|praise">${esc(it.praise || '')}</textarea></label>` : ''}
+            <label class="field">Feedback till eleven <span class="small muted">(*kursiv*, **fetstil**)</span><textarea rows="8" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
+            <label class="field">Lärarkommentar<textarea rows="3" data-bedr="${s.code}|teacher">${esc(it.teacher || '')}</textarea></label>
+          </div></details>`;
+      }).join('')}</div>
+      ${t.reply.klass ? `<details class="bed-revrow"><summary><b>Klassanalys</b></summary><div class="bed-revbody"><textarea rows="12" data-bedr="KLASS|klass" class="res-paste">${esc(t.reply.klass)}</textarea></div></details>` : ''}`;
+  }
   function reviewList(t) {
     const { esc } = B();
+    if (isForm(t)) return reviewForm(t);
     const items = t.reply.items;
     const rows = t.subs.filter(s => !s.skip && items[s.code]).sort((a, b) => a.code.localeCompare(b.code));
     st.revOpen = st.revOpen || {};
@@ -624,6 +810,7 @@ ${FORMAT}
     const { esc } = B();
     const v = V(), ok = v && v.ok();
     const items = t.reply.items;
+    const form = isForm(t);
     const rows = t.subs.filter(s => s.sid && !s.skip && items[s.code]);
     const noStudent = t.subs.filter(s => !s.sid && !s.skip && items[s.code]).length;
     const unlinked = rows.filter(s => !(v && v.linkOf(s.sid)));
@@ -631,7 +818,16 @@ ${FORMAT}
     const d = st.done;
     return `<section class="card res-write"><h3 class="h3">6. Skriv till Obsidian</h3>
       ${!ok ? `<p class="warn-box">📓 ${v && v.connected() ? 'Chrome behöver din tillåtelse till valvet igen.' : 'Koppla först ditt Obsidian-valv (Elevlogg → 📓 Obsidian).'} <button class="btn small-btn" data-bed="${v && v.connected() ? 'allow' : 'connect'}">${v && v.connected() ? 'Tillåt igen' : 'Gå till Obsidian'}</button></p>` : ''}
-      <p class="small">För varje elev skrivs:</p>
+      ${form ? `<p class="small">För varje elev skrivs en <b>feedbackfil</b> i <code>${esc(folder)}/${esc(dir)}/</code> med:</p>
+      <ul class="small">
+        <li>feedbacken till eleven, färdig att kopiera till elevens dokument (kopiera i läsläget så följer formateringen med)</li>
+        <li>en <b>uppföljningslista</b> med kryssrutor, så att du kan bocka av när eleven har rättat</li>
+        <li>antalet markeringar per kod (<i>WC V</i>, <i>WC SP</i> …) som egenskaper, för Bases</li>
+        <li>lärarkommentaren, elevens text och en länk till eleven. <b>Elevfilen ändras inte.</b></li>
+        ${t.wKlass !== false ? '<li>en <b>klassanalys</b> med vilka koder som är vanligast i klassen</li>' : ''}
+      </ul>
+      <div class="row gap wrap"><label class="field">Mapp i valvet <input data-bedset="folder" value="${esc(folder)}"></label></div>
+      <div class="bed-order"><label class="check"><input type="checkbox" data-bedw="wKlass" ${t.wKlass !== false ? 'checked' : ''}> Klassanalys som egen fil</label></div>` : `<p class="small">För varje elev skrivs:</p>
       <ul class="small">
         <li>en <b>bedömningsfil</b> i <code>${esc(folder)}/${esc(dir)}/</code> med betyg, nivå, delpoäng, feedback, motivering, lärarkommentar och elevens text, och en länk till eleven</li>
         <li>i <b>elevfilen</b>: fältet <b>${esc(fieldOf(t))}</b> med nivån (1–10)${t.wProfile !== false ? ', och profilfälten <i>Skriv content / structure / sentences / words</i> med delpoängen från den här texten' : ''}</li>
@@ -641,20 +837,55 @@ ${FORMAT}
         <label class="field">Mapp i valvet <input data-bedset="folder" value="${esc(folder)}"></label>
         <label class="field grow">Fältnamn i elevfilen <input data-bedf="fieldName" value="${esc(fieldOf(t))}"></label>
       </div>
-      <div class="bed-order"><label class="check"><input type="checkbox" data-bedw="wProfile" ${t.wProfile !== false ? 'checked' : ''}> Profilfält i elevfilen (senaste delpoäng)</label>${t.reply.klass ? `<label class="check"><input type="checkbox" data-bedw="wKlass" ${t.wKlass !== false ? 'checked' : ''}> Klassanalys som egen fil</label>` : ''}</div>
+      <div class="bed-order"><label class="check"><input type="checkbox" data-bedw="wProfile" ${t.wProfile !== false ? 'checked' : ''}> Profilfält i elevfilen (senaste delpoäng)</label>${t.reply.klass ? `<label class="check"><input type="checkbox" data-bedw="wKlass" ${t.wKlass !== false ? 'checked' : ''}> Klassanalys som egen fil</label>` : ''}</div>`}
       ${noStudent ? `<p class="small warn-text">${noStudent} ${noStudent === 1 ? 'svar hör' : 'svar hör'} till en text utan vald elev och skrivs inte. Välj elev under 2. Texter.</p>` : ''}
-      ${unlinked.length ? `<p class="small warn-text">Inte kopplade till någon elevfil (bara bedömningsfilen skrivs): ${unlinked.map(s => esc(nameOfSid(s.sid))).join(', ')}. Koppla dem under Elevlogg → 📓 Obsidian eller i 📊 Resultat.</p>` : ''}
+      ${unlinked.length ? `<p class="small warn-text">Inte kopplade till någon elevfil (${form ? 'länken till eleven blir bara namnet' : 'bara bedömningsfilen skrivs'}): ${unlinked.map(s => esc(nameOfSid(s.sid))).join(', ')}. Koppla dem under Elevlogg → 📓 Obsidian eller i 📊 Resultat.</p>` : ''}
       <div class="warn-box">
-        <p><b>Stäng Obsidian helt innan du skriver.</b> Appen sparar först en kopia av varje fil den ändrar (<code>.md.bak</code> i säkerhetskopiemappen). Bara fälten ovan ändras i elevfilerna – allt annat lämnas som det är.</p>
+        <p><b>Stäng Obsidian helt innan du skriver.</b> Appen sparar först en kopia av varje fil den ändrar (<code>.md.bak</code> i säkerhetskopiemappen).${form ? '' : ' Bara fälten ovan ändras i elevfilerna – allt annat lämnas som det är.'}</p>
         <label class="check"><input type="checkbox" data-bed-closed ${st.closedOk ? 'checked' : ''}> Obsidian är stängt</label>
       </div>
-      <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${rows.length === 1 ? 'bedömning' : 'bedömningar'} till Obsidian`}</button>
+      <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${form ? (rows.length === 1 ? 'feedbackfil' : 'feedbackfiler') : (rows.length === 1 ? 'bedömning' : 'bedömningar')} till Obsidian`}</button>
       ${t.written ? `<p class="small muted">Senast skrivet ${esc(new Date(t.written.at).toLocaleString('sv-SE').slice(0, 16))}: ${t.written.files} bedömningsfiler, ${t.written.students} elevfiler.</p>` : ''}
-      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} bedömningsfiler, ${d.students} elevfiler${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
+      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
     </section>`;
   }
 
   // ---------- Vy ----------
+  function sumOrder(t) {
+    const { esc } = B();
+    const o = t.order, tp = TEMPLATES[o.studentFb] || TEMPLATES.kort;
+    return `
+        <h4>Vad vill du ha tillbaka?</h4>
+        <div class="bed-order">
+          <label class="check"><input type="checkbox" data-bedo="grade" ${o.grade ? 'checked' : ''}> Betyg och nivå (1–10) med motivering</label>
+          <label class="check"><input type="checkbox" data-bedo="teacher" ${o.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
+          <label class="check"><input type="checkbox" data-bedo="klass" ${o.klass ? 'checked' : ''}> Klassanalys</label>
+        </div>
+        <div class="row gap wrap">
+          <label class="field">Elevfeedback <select data-bedo="studentFb">${Object.entries(TEMPLATES).map(([k2, x]) => `<option value="${k2}" ${k2 === o.studentFb ? 'selected' : ''}>${x.label}${x.desc ? ' – ' + x.desc : ''}</option>`).join('')}</select></label>
+          ${o.studentFb === 'egen' ? `<label class="field">Styrkor <input type="number" class="numin" min="0" max="8" data-bedo="strengths" value="${o.strengths}"></label><label class="field">Att utveckla <input type="number" class="numin" min="0" max="6" data-bedo="improve" value="${o.improve}"></label>` : ''}
+          ${o.studentFb !== 'ingen' ? `<label class="field">Språk <select data-bedo="studentLang">${['engelska', 'svenska'].map(x => `<option ${x === o.studentLang ? 'selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
+        </div>
+        ${o.studentFb !== 'ingen' ? `<div class="bed-order"><label class="check"><input type="checkbox" data-bedo="quotes" ${o.quotes ? 'checked' : ''}> Citat ur elevens text</label><label class="check"><input type="checkbox" data-bedo="example" ${o.example ? 'checked' : ''}> Nästa steg med en omskriven mening</label></div>` : ''}
+        ${tp.byArea ? `<p class="small muted">Områden: ${AREAS.join(' · ')}</p>` : ''}
+`;
+  }
+  function formOrder(t) {
+    const { esc } = B();
+    const f = fbOf(t);
+    return `<h4>Writing checklist</h4>
+        <p class="small muted">Claude citerar meningen i kursiv med felet i fetstil och skriver koden under${f.hints ? ', med ett kort tips som inte avslöjar svaret' : ''}. Eleven får själv rätta.</p>
+        <div class="bed-order bed-codes">${CHECKLIST.map(([c, name, desc]) => `<label class="check" title="${esc(desc)}"><input type="checkbox" data-bedfb="code:${c}" ${f.codes[c] ? 'checked' : ''}> <b>${c}</b> ${name}</label>`).join('')}</div>
+        <div class="row gap wrap">
+          <label class="field">Högst antal markeringar per text <input type="number" class="numin" min="1" max="20" data-bedfb="max" value="${f.max}"></label>
+        </div>
+        <div class="bed-order">
+          <label class="check"><input type="checkbox" data-bedfb="hints" ${f.hints ? 'checked' : ''}> Kort tips efter koden (t.ex. <i>V – he/she/it</i>)</label>
+          <label class="check"><input type="checkbox" data-bedfb="praise" ${f.praise ? 'checked' : ''}> Börja med en positiv mening</label>
+          <label class="check"><input type="checkbox" data-bedfb="teacher" ${f.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
+          <label class="check"><input type="checkbox" data-bedfb="klass" ${f.klass ? 'checked' : ''}> Klassanalys</label>
+        </div>`;
+  }
   function render(v) {
     const { esc, S } = B();
     if (!loaded) { v.innerHTML = '<div class="wrap"><p class="muted">Läser in …</p></div>'; return; }
@@ -669,7 +900,8 @@ ${FORMAT}
     const tp = TEMPLATES[o.studentFb] || TEMPLATES.kort;
     v.innerHTML = `<div class="wrap bed">
       <div class="row between wrap"><button class="btn ghost" data-bed="back">← Alla uppgifter</button><button class="btn ghost small-btn" data-bed="delete">🗑 Ta bort uppgiften</button></div>
-      <section class="card"><h2 class="h">📝 ${esc(t.name || 'Ny uppgift')}</h2>
+      <section class="card"><h2 class="h">${isForm(t) ? '🖊️' : '📝'} ${esc(t.name || 'Ny uppgift')}</h2>
+        <div class="row gap wrap"><label class="field">Typ <select data-bedmode><option value="" ${isForm(t) ? '' : 'selected'}>Bedömning med betyg (summativ)</option><option value="formativ" ${isForm(t) ? 'selected' : ''}>Formativ feedback – Writing checklist</option></select></label></div>
         <h3 class="h3">1. Uppgift</h3>
         <div class="row gap wrap">
           <label class="field grow">Namn <input data-bedf="name" value="${esc(t.name)}" placeholder="t.ex. A letter to my teacher"></label>
@@ -679,19 +911,7 @@ ${FORMAT}
         </div>
         <label class="field">Uppgiftsbeskrivning <span class="small muted">– klistra in det eleverna fick. Följer med i paketet. Frågor som står i elevernas dokument känns då igen ännu bättre.</span><textarea data-bedf="instruction" rows="5">${esc(t.instruction)}</textarea></label>
         <label class="field">Fokus i undervisningen <span class="small muted">(valfritt, t.ex. "linking words, paragraphs")</span><input data-bedf="focus" value="${esc(t.focus)}"></label>
-        <h4>Vad vill du ha tillbaka?</h4>
-        <div class="bed-order">
-          <label class="check"><input type="checkbox" data-bedo="grade" ${o.grade ? 'checked' : ''}> Betyg och nivå (1–10) med motivering</label>
-          <label class="check"><input type="checkbox" data-bedo="teacher" ${o.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
-          <label class="check"><input type="checkbox" data-bedo="klass" ${o.klass ? 'checked' : ''}> Klassanalys</label>
-        </div>
-        <div class="row gap wrap">
-          <label class="field">Elevfeedback <select data-bedo="studentFb">${Object.entries(TEMPLATES).map(([k2, x]) => `<option value="${k2}" ${k2 === o.studentFb ? 'selected' : ''}>${x.label}${x.desc ? ' – ' + x.desc : ''}</option>`).join('')}</select></label>
-          ${o.studentFb === 'egen' ? `<label class="field">Styrkor <input type="number" class="numin" min="0" max="8" data-bedo="strengths" value="${o.strengths}"></label><label class="field">Att utveckla <input type="number" class="numin" min="0" max="6" data-bedo="improve" value="${o.improve}"></label>` : ''}
-          ${o.studentFb !== 'ingen' ? `<label class="field">Språk <select data-bedo="studentLang">${['engelska', 'svenska'].map(x => `<option ${x === o.studentLang ? 'selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
-        </div>
-        ${o.studentFb !== 'ingen' ? `<div class="bed-order"><label class="check"><input type="checkbox" data-bedo="quotes" ${o.quotes ? 'checked' : ''}> Citat ur elevens text</label><label class="check"><input type="checkbox" data-bedo="example" ${o.example ? 'checked' : ''}> Nästa steg med en omskriven mening</label></div>` : ''}
-        ${tp.byArea ? `<p class="small muted">Områden: ${AREAS.join(' · ')}</p>` : ''}
+        ${isForm(t) ? formOrder(t) : sumOrder(t)}
       </section>
       <section class="card"><h3 class="h3">2. Texter <span class="muted small">(${t.subs.length})</span></h3>
         <p class="small muted">Klistra in från <b>Trelson</b> (kopiera allt ur PDF:en), <b>en enstaka text</b> (välj eleven först), eller <b>flera texter</b> med elevens namn på en egen rad före varje text. Du kan också välja <b>Word-filer</b> eller en <b>zip-fil</b> från Google Drive.</p>
@@ -723,9 +943,10 @@ ${FORMAT}
     return `<div class="wrap bed">
       <section class="card"><h2 class="h">📝 Bedömning</h2>
         <p class="small muted">Elevtexter anonymiseras här på datorn och skickas som ett paket till Claude för bedömning. Nyckeln mellan kod och elev stannar här. Svaret klistras in igen och kan skrivas till Obsidian.</p>
-        <button class="btn primary" data-bed="new" ${S.classes.length ? '' : 'disabled'}>+ Ny uppgift</button>
+        <div class="row gap wrap"><button class="btn primary" data-bed="new" ${S.classes.length ? '' : 'disabled'}>+ Ny bedömning</button><button class="btn" data-bed="newform" ${S.classes.length ? '' : 'disabled'} title="Feedback under pågående arbete, utan betyg">+ Ny formativ feedback</button></div>
+        <p class="small muted"><b>Bedömning</b> ger betyg, nivå och feedback. <b>Formativ feedback</b> markerar fel med koderna i Writing checklist, så att eleven själv får rätta – inget betyg.</p>
       </section>
-      ${tasks.length ? `<section class="card"><h3 class="h3">Uppgifter</h3><div class="bed-list">${tasks.slice().sort((a, b) => (b.updated || b.created).localeCompare(a.updated || a.created)).map(t => `<button class="bed-item" data-bed-open="${t.id}"><b>${esc(t.name || 'Namnlös uppgift')}</b><span class="small muted">${esc(kn(t.classId))} · ${t.subs.length} texter · ${esc(new Date(t.created).toLocaleDateString('sv-SE'))}</span></button>`).join('')}</div></section>` : ''}
+      ${tasks.length ? `<section class="card"><h3 class="h3">Uppgifter</h3><div class="bed-list">${tasks.slice().sort((a, b) => (b.updated || b.created).localeCompare(a.updated || a.created)).map(t => `<button class="bed-item" data-bed-open="${t.id}"><b>${isForm(t) ? '🖊️ ' : ''}${esc(t.name || 'Namnlös uppgift')}${isForm(t) ? ' <span class="tag">formativ</span>' : ''}</b><span class="small muted">${esc(kn(t.classId))} · ${t.subs.length} texter · ${esc(new Date(t.created).toLocaleDateString('sv-SE'))}</span></button>`).join('')}</div></section>` : ''}
     </div>`;
   }
   function subList(t, k, anon) {
@@ -801,6 +1022,7 @@ ${FORMAT}
     if (a) {
       const act = a.dataset.bed;
       if (act === 'new') { newTask(); B().render(); }
+      if (act === 'newform') { newTask('formativ'); B().render(); }
       if (act === 'back') { st.taskId = null; B().render(); }
       if (act === 'delete' && t && confirm(`Ta bort uppgiften "${t.name || 'Namnlös'}" med alla texter? Det går inte att ångra.`)) { removeTask(t); st.taskId = null; B().render(); }
       if (act === 'paste' && t) doPaste(t);
@@ -822,7 +1044,7 @@ ${FORMAT}
     const rm = tg.closest('[data-bed-rmsub]'); if (rm) { e.preventDefault(); t.subs = t.subs.filter(s => s.id !== rm.dataset.bedRmsub); cleanAll(t); persist(t); B().render(); return true; }
     const ua = tg.closest('[data-bed-unalways]'); if (ua) { delete cfgB().always[ua.dataset.bedUnalways]; B().save(); B().render(); return true; }
     const cf = tg.closest('[data-bed-copyfb]');
-    if (cf) { e.preventDefault(); const it = t.reply && t.reply.items[cf.dataset.bedCopyfb]; if (it && navigator.clipboard) navigator.clipboard.writeText(it.feedback || '').then(() => B().toast('Feedbacken är kopierad.'), () => B().toast('Kunde inte kopiera.')); return true; }
+    if (cf) { e.preventDefault(); const it = t.reply && t.reply.items[cf.dataset.bedCopyfb]; if (it && navigator.clipboard) copyRich(fbText(it), 'Feedbacken är kopierad – klistra in i elevens dokument.'); return true; }
     if (tg.closest('summary') && tg.closest('details[data-bed-rev]') && !tg.closest('select,input,button')) { const dd = tg.closest('details[data-bed-rev]'); setTimeout(() => { st.revOpen = st.revOpen || {}; st.revOpen[dd.dataset.bedRev] = dd.open; }, 0); }
     const uw = tg.closest('[data-bed-unword]'); if (uw) { delete t.anon.replace[uw.dataset.bedUnword]; delete t.anon.keep[uw.dataset.bedUnword]; persist(t); B().render(); return true; }
     const sp = tg.closest('[data-bed-showpkg]'); if (sp) { const i = +sp.dataset.bedShowpkg; st.pkgOpen = st.pkgOpen === i ? false : i; B().render(); return true; }
@@ -896,11 +1118,19 @@ ${FORMAT}
       if (f.startsWith('area:')) { it.areas = it.areas || {}; const n = tg.value === '' ? null : Math.max(0, Math.min(3, +tg.value)); it.areas[f.slice(5)] = n; }
       else if (f === 'level') it.level = tg.value === '' ? null : Math.max(1, Math.min(10, +tg.value));
       else it[f] = tg.value;
-      it.edited = true; persist(t); return true;
+      it.edited = true; persist(t); if (isForm(t) && (f === 'feedback' || f === 'praise')) B().render(); return true;
     }
     if (tg.matches('[data-bedset]')) { cfgB()[tg.dataset.bedset] = tg.value.trim() || 'Bedömningar'; B().save(); B().render(); return true; }
     if (tg.matches('[data-bedw]')) { t[tg.dataset.bedw] = tg.checked; persist(t); B().render(); return true; }
     if (tg.matches('[data-bed-closed]')) { readOpenRev(); st.closedOk = tg.checked; B().render(); return true; }
+    if (tg.matches('[data-bedmode]')) { t.mode = tg.value || undefined; if (isForm(t)) fbOf(t); persist(t); B().render(); return true; }
+    if (tg.matches('[data-bedfb]')) {
+      const f = fbOf(t), key = tg.dataset.bedfb;
+      if (key.startsWith('code:')) f.codes[key.slice(5)] = tg.checked;
+      else if (key === 'max') f.max = Math.max(1, Math.min(20, +tg.value || 8));
+      else f[key] = tg.checked;
+      persist(t); B().render(); return true;
+    }
     if (tg.matches('[data-bedo]')) { const f = tg.dataset.bedo; t.order[f] = tg.type === 'checkbox' ? tg.checked : tg.type === 'number' ? Math.max(0, +tg.value || 0) : tg.value; persist(t); B().render(); return true; }
     if (tg.matches('[data-bed-sid]')) {
       keepOpen();
@@ -914,6 +1144,6 @@ ${FORMAT}
     return false;
   }
 
-  window.Bedomning = { init, render, onClick, onChange, parseTrelson, cleanAll, anonSub, nameIndex, packages, parseReply, readReply, assessmentMd, _all: () => tasks, replaceAll, _st: st, _addSubs: addSubs, _new: newTask, readFiles, unzip };
+  window.Bedomning = { marks, feedbackMd, init, render, onClick, onChange, parseTrelson, cleanAll, anonSub, nameIndex, packages, parseReply, readReply, assessmentMd, _all: () => tasks, replaceAll, _st: st, _addSubs: addSubs, _new: newTask, readFiles, unzip };
   init();
 })();

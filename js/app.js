@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.3.0';
+  const APP_VERSION = '3.4.0';
   const CHANGELOG = [
+    { v: '3.4.0', date: '2026-12-07', items: [
+      'Formativ feedback med Writing checklist: Claude citerar meningen med felet i fetstil och skriver koden under, utan att ge svaret.',
+      'Välj koder, högsta antal markeringar, korta tips och positiv mening per uppgift.',
+      'Kopiera feedbacken med formatering direkt till elevens Google-dokument.',
+      'Feedbackfil per elev i Obsidian med uppföljningslista och antal markeringar per kod, och klassanalys med de vanligaste koderna.'
+    ] },
     { v: '3.3.0', date: '2026-12-07', items: [
       'Startsidan visar hur mycket lagring appen använder, och varnar när den lilla lagringen börjar bli full.',
       'Knappen Skydda mot rensning ber webbläsaren att aldrig rensa appens data.'
