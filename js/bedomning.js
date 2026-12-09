@@ -445,11 +445,72 @@ The students' own checklist: One clear main idea · Details or examples · A cle
     if (o.klass) L.push('- **Klassanalys** efter sista paketet: fördelning av betyg, vanligaste utvecklingsområden och styrkor per område, 3–5 anonymiserade exempelmeningar att använda i genomgångar, och förslag på nästa lektionsfokus.');
     return L.join('\n');
   }
+  // ---------- Misstänkt AI-text ----------
+  // Claude flaggar bara och motiverar – läraren avgör. Förval i granskningen: räkna hela texten (eleven har skrivit den).
+  const AI_DEC = [['hela', 'Räkna hela texten'], ['utan', 'Räkna utan misstänkt del'], ['avvakta', 'Avvakta – skriv inget till elevfilen']];
+  const aiFlag = it => it && it.ai && /^(delvis|hela)/.test(it.ai.flag || '') ? it.ai.flag : '';
+  const aiDec = it => (aiFlag(it) && it.aiDec) || 'hela';
+  function eff(it) {
+    const o = { grade: it.grade, level: it.level, skill: it.skill, hold: false };
+    if (!aiFlag(it)) return o;
+    const d = aiDec(it), a = it.ai.alt;
+    if (d === 'utan' && a && !a.none) { if (a.grade) o.grade = a.grade; if (a.level != null) o.level = a.level; if (a.skill != null) o.skill = a.skill; }
+    if (d === 'utan' && a && a.none) o.hold = true;
+    if (d === 'avvakta') o.hold = true;
+    return o;
+  }
+  function aiBlock(summ) {
+    return `**Om AI-skrivna texter:** Eleverna får inte använda AI för att skriva. Flagga om du misstänker att hela eller delar av en text är skriven med AI – men bara utifrån tecken i texten: en nivå som inte stämmer med årskursen eller med elevens tidigare betyg och tidigare texter (står vid texten när de finns), ett plötsligt stilbyte eller en felfri del mitt i en text med många fel, allmänt och opersonligt innehåll, typiska AI-formuleringar. En duktig elev är inte misstänkt bara för att texten är bra. Det är läraren som avgör.
+- Skriv \`AI: nej\`, \`AI: delvis\` eller \`AI: hela\` i huvudet på varje text, och vid delvis eller hela även \`AI-säkerhet: låg | medel | hög\`.${summ ? `
+- Vid **delvis**: bedöm som vanligt som om eleven har skrivit allt, och lägg till raden \`Utan misstänkt del: Betyg D; Nivå 5; Färdighet åk 9: 3\` – bedömningen av resten av texten. Är det för lite kvar: \`Utan misstänkt del: för lite text\`.
+- Vid **hela**: bedöm som om eleven har skrivit texten.` : ''}
+- Vid delvis eller hela: skriv sektionen \`--- AI-misstanke ---\` på svenska – citera de misstänkta delarna och motivera kort.
+- Nämn aldrig AI i feedbacken till eleven.
+`;
+  }
+  const AI_FMT = `AI: nej | delvis | hela
+AI-säkerhet: låg | medel | hög   (bara vid delvis eller hela)`;
+  // Betygsfälten i elevfilerna (bara bokstaven följer med i paketet). Läses in i bakgrunden när paketet visas.
+  const GRADE_PROPS = [['tidigare betyg', 'Tidigare betyg'], ['prognosbetyg', 'Prognosbetyg']];
+  const gradeCache = {};   // sid -> { 'tidigare betyg': 'B', … }
+  let gradeLoading = false;
+  async function loadGrades(t) {
+    const v = V(), R = window.Resultat;
+    if (!v || !v.ok() || !R || !R.getProp || gradeLoading) return false;
+    const todo = t.subs.filter(s => s.sid && !s.skip && !gradeCache[s.sid] && v.linkOf(s.sid));
+    if (!todo.length) return false;
+    gradeLoading = true;
+    for (const s of todo) {
+      const o = {};
+      try {
+        const txt = await v.readText(v.linkOf(s.sid));
+        GRADE_PROPS.forEach(([key]) => { const x = String(R.getProp(txt, key) ?? '').trim().toUpperCase(); const m = /^([A-F])([+-])?$/.exec(x); if (m) o[key] = m[0]; });
+      } catch (e) { /* filen gick inte att läsa – hoppa över */ }
+      gradeCache[s.sid] = o;
+    }
+    gradeLoading = false;
+    return true;
+  }
+  const gradesOf = sid => { const o = gradeCache[sid]; return o ? GRADE_PROPS.filter(([k2]) => o[k2]).map(([k2, l]) => `${l}: ${o[k2]}`) : []; };
+  // Elevens tidigare bedömda texter (bara siffror, uppgift och termin – inga namn)
+  function priorOf(t, sid) {
+    if (!sid) return '';
+    const out = tasks.filter(x => x !== t && !isForm(x) && x.reply && x.reply.items).map(x => {
+      const sub = x.subs.find(y => y.sid === sid && !y.skip), it = sub && x.reply.items[sub.code];
+      if (!it || it.level == null) return null;
+      const e = eff(it), lbl = (STAGES.find(z => z[0] === x.stage) || [, x.stage || ''])[1];
+      return { at: (x.reply && x.reply.at) || x.created || '', txt: `Nivå ${e.level}${e.skill != null ? `, Färdighet åk 9: ${e.skill}` : ''} (${x.name || 'uppgift'}${lbl ? ', ' + lbl : ''}${aiFlag(it) ? ', flaggad för misstänkt AI' : ''})` };
+    }).filter(Boolean).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2);
+    const g = gradesOf(sid);
+    return (g.length ? ` · ${g.join(', ')}` : '') + (out.length ? ` · Tidigare texter: ${out.map(o => o.txt).join('; ')}` : '');
+  }
   const FORMAT = `=== T01 ===
 Betyg: C
 Nivå: 6
 Färdighet åk 9: 4
 Säkerhet: hög | medel | låg
+${AI_FMT}
+Utan misstänkt del: Betyg D; Nivå 5; Färdighet åk 9: 3   (bara vid AI: delvis)
 Områden: Content & task 2; Structure & flow 2; Sentences & grammar 1; Words & spelling 2
 Elevtext: (bara om något är oklart – t.ex. var eleven skrivit mellan frågorna)
 --- Motivering ---
@@ -457,6 +518,8 @@ Elevtext: (bara om något är oklart – t.ex. var eleven skrivit mellan frågor
 --- Elevfeedback ---
 …
 --- Lärarkommentar ---
+…
+--- AI-misstanke ---   (bara vid delvis eller hela)
 …
 (=== KLASS === sist, om klassanalys är beställd)`;
   function formHead(t, i, n, qs) {
@@ -482,14 +545,17 @@ ${codes.map(c => `- **${c[0]}** – ${c[2]}`).join('\n')}
 ${f.teacher ? '- **Lärarkommentar** på svenska, 1–3 meningar: vilka mönster eleven har och vad hen behöver träna.\n' : ''}${f.klass ? '- **Klassanalys** efter sista paketet: vilka koder som är vanligast i klassen, 3–5 anonymiserade exempelmeningar att använda i en genomgång, och förslag på nästa lektionsfokus.\n' : ''}
 **Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). Radbrytningar kan vara rekonstruerade från PDF – kommentera inte styckeindelning.${n > 1 && i < n - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
 
+${aiBlock(false)}
 **Svara exakt i det här formatet, ett block per text:**
-=== T01 ===${f.praise ? '\n--- Positivt ---\nYou …' : ''}
+=== T01 ===
+${AI_FMT}${f.praise ? '\n--- Positivt ---\nYou …' : ''}
 --- Feedback ---
 1. *I **dont** like books.*
 AP${f.hints ? ' – short form of do not' : ''}
 
 2. *My sister **like** horses.*
 V${f.hints ? ' – he/she/it' : ''}${f.teacher ? '\n--- Lärarkommentar ---\n…' : ''}
+--- AI-misstanke ---   (bara vid delvis eller hela)
 ${f.klass ? '(=== KLASS === sist)' : ''}
 
 ### TEXTER
@@ -521,9 +587,11 @@ ${PARTS.map(p => `- **${p[2]}**`).join('\n')}
 ${f.teacher ? '- **Lärarkommentar** på svenska, 1–3 meningar: vad eleven behöver träna.\n' : ''}${f.klass ? '- **Klassanalys** efter sista paketet: vilka delar klassen klarar och vilka de behöver öva mer på, 2–4 anonymiserade exempel att visa på tavlan (ett bra topic sentence, en mening som spretar …), och förslag på nästa lektionsfokus.\n' : ''}
 **Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). ${pdf ? '**Obs: några texter kommer från en PDF, och där kan styckeindelningen vara rekonstruerad.** Var försiktig med att kommentera var stycken börjar i dem.' : 'Styckeindelningen kommer från elevernas egna dokument.'}${n > 1 && i < n - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
 
+${aiBlock(false)}
 **Svara exakt i det här formatet, ett block per text:**
 === T01 ===
 Status: Topic 2; Support 1; On topic 2; Ending 0; Linking 1; Paragraphs 2
+${AI_FMT}
 --- Feedback ---
 **Topic sentence** ✓
 *Playing football is my favourite hobby.* Clear – I know what the paragraph is about.
@@ -538,6 +606,7 @@ You give one reason. Can you add an example? Try *For example, …*
 Your paragraph stops suddenly. Finish the idea – try *That is why …*
 
 **Next step:** …${f.teacher ? '\n--- Lärarkommentar ---\n…' : ''}
+--- AI-misstanke ---   (bara vid delvis eller hela)
 ${f.klass ? '(=== KLASS === sist)' : ''}
 
 ### TEXTER
@@ -550,7 +619,7 @@ ${f.klass ? '(=== KLASS === sist)' : ''}
     const chunks = []; for (let i = 0; i < subs.length; i += per) chunks.push(subs.slice(i, i + per));
     const pos = POS[t.stage];
     const usedQ = new Set();
-    const bodies = chunks.map(ch => ch.map(s => { const a = anonSub(t, s, roster); (a.text.match(/⟦Q\d+⟧/g) || []).forEach(x => usedQ.add(x.slice(1, -1))); return `=== ${s.code} === (ca ${s.studentWords || 0} ord elevtext)\n${a.text}`; }).join('\n\n'));
+    const bodies = chunks.map(ch => ch.map(s => { const a = anonSub(t, s, roster); (a.text.match(/⟦Q\d+⟧/g) || []).forEach(x => usedQ.add(x.slice(1, -1))); return `=== ${s.code} === (ca ${s.studentWords || 0} ord elevtext${priorOf(t, s.sid)})\n${a.text}`; }).join('\n\n'));
     const qs = t.questions.filter(q => usedQ.has(q.id));
     if (isForm(t)) return chunks.map((ch, i) => (isPar(t) ? parHead : formHead)(t, i, chunks.length, qs) + bodies[i]);
     return chunks.map((ch, i) => {
@@ -570,6 +639,7 @@ ${orderLines(t)}
 
 **Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). Radbrytningar och stycken kan vara rekonstruerade från PDF – var försiktig med att bedöma styckeindelning.${chunks.length > 1 && i < chunks.length - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
 
+${aiBlock(true)}
 **Svara exakt i det här formatet, ett block per text:**
 ${FORMAT}
 
@@ -595,11 +665,20 @@ ${FORMAT}
         conf: field(/^\s*Säkerhet:\s*([^\n|]+)/mi).toLowerCase(), note: field(/^\s*Elevtext:\s*(.+)$/mi), areas: {} };
       const omr = field(/^\s*Områden:\s*(.+)$/mi);
       const stat = field(/^\s*Status:\s*(.+)$/mi);
+      const aiF = field(/^\s*AI:\s*(nej|delvis|hela)\b/mi).toLowerCase();
+      if (aiF) {
+        it.ai = { flag: aiF, conf: field(/^\s*AI-säkerhet:\s*([^\n|(]+)/mi).toLowerCase().trim() };
+        const u = field(/^\s*Utan misstänkt del:\s*(.+)$/mi);
+        if (u) {
+          const g = /Betyg:?\s*([A-F])\b/i.exec(u), l = /Nivå:?\s*(\d+)/i.exec(u), k2 = /Färdighet(?:\s*åk\s*9)?:?\s*(\d+)/i.exec(u);
+          it.ai.alt = (g || l) ? { grade: g ? g[1].toUpperCase() : '', level: l ? +l[1] : null, skill: k2 ? +k2[1] : null } : { none: true, text: u };
+        }
+      }
       if (stat) { it.parts = {}; PARTS.forEach(([key, short]) => { const m = new RegExp('\\b' + short.replace(' ', '\\s*') + '\\s*[:=]?\\s*([0-2])', 'i').exec(stat); if (m) it.parts[key] = +m[1]; }); }
       PROFILE.forEach(([key, , label]) => { const m = new RegExp(label.replace(/\s*&\s*/, '\\s*&\\s*') + '\\s*[:=]?\\s*(\\d)', 'i').exec(omr); if (m) it.areas[key] = +m[1]; });
       for (let j = 1; j < sec.length; j += 2) {
         const name = sec[j].toLowerCase(), txt = (sec[j + 1] || '').trim();
-        if (name.startsWith('motiv')) it.motivation = txt; else if (name.startsWith('elevfeed') || name === 'feedback') it.feedback = txt; else if (name.startsWith('lärar')) it.teacher = txt; else if (name.startsWith('positiv')) it.praise = txt;
+        if (name.startsWith('motiv')) it.motivation = txt; else if (name.startsWith('elevfeed') || name === 'feedback') it.feedback = txt; else if (name.startsWith('lärar')) it.teacher = txt; else if (name.startsWith('positiv')) it.praise = txt; else if (name.startsWith('ai')) { it.ai = it.ai || { flag: 'delvis' }; it.ai.text = txt; }
       }
       items[id] = it;
     }
@@ -669,18 +748,40 @@ ${FORMAT}
     const L = ['---', 'typ: bedömning', `elev: ${JSON.stringify(link ? V().wikiLink(link) : '[[' + full + ']]')}`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
     if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
     L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
-    if (it.grade) L.push(`betyg: ${it.grade}`);
-    if (it.level != null) L.push(`Text nivå: ${it.level}`);
-    if (it.skill != null) L.push(`Färdighet åk 9: ${it.skill}`);
+    const e = eff(it);
+    if (e.grade) L.push(`betyg: ${e.grade}`);
+    if (e.level != null) L.push(`Text nivå: ${e.level}`);
+    if (e.skill != null) L.push(`Färdighet åk 9: ${e.skill}`);
     if (it.conf) L.push(`säkerhet: ${yq(it.conf)}`);
+    aiProps(it).forEach(x => L.push(x));
     PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) L.push(`${prop}: ${it.areas[key]}`); });
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
     if (it.feedback) L.push('## Feedback till eleven', dec(it.feedback), '');
     if (it.motivation) L.push('## Motivering', dec(it.motivation), '');
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
+    aiSection(it, dec, true).forEach(x => L.push(x));
     if (it.note) L.push(`*Om texten:* ${dec(it.note)}`, '');
     L.push('## Elevens text', studentTextMd(s), '');
     return L.join('\n');
+  }
+  function aiProps(it) {
+    const f = aiFlag(it);
+    if (!f) return [];
+    const d = AI_DEC.find(x => x[0] === aiDec(it))[1];
+    return [`AI-misstanke: ${f}`, ...(it.ai.conf ? [`AI-säkerhet: ${yq(it.ai.conf)}`] : []), `AI-beslut: ${yq(d)}`];
+  }
+  function aiSection(it, dec, summ) {
+    const f = aiFlag(it);
+    if (!f) return [];
+    const L = ['## AI-misstanke', `**${f === 'hela' ? 'Hela texten' : 'Delar av texten'}** misstänks vara skriven med AI${it.ai.conf ? ` (säkerhet: ${it.ai.conf})` : ''}. Det är du som avgör.`, ''];
+    if (it.ai.text) L.push(dec(it.ai.text), '');
+    if (summ && f === 'delvis') {
+      const a = it.ai.alt;
+      L.push(`- **Om eleven har skrivit allt:** ${it.grade || '–'}, nivå ${it.level ?? '–'}${it.skill != null ? `, färdighet åk 9: ${it.skill}` : ''}`);
+      L.push(`- **Utan den misstänkta delen:** ${a ? (a.none ? (a.text || 'för lite text') : `${a.grade || '–'}, nivå ${a.level ?? '–'}${a.skill != null ? `, färdighet åk 9: ${a.skill}` : ''}`) : 'ingen separat bedömning'}`);
+    }
+    L.push(`- **Beslut:** ${AI_DEC.find(x => x[0] === aiDec(it))[1]}${summ ? ' – ändra i appen och skriv igen om du kommer fram till något annat.' : ''}`, '');
+    return L;
   }
   const WC = code => 'WC ' + code;   // egenskapen med antal markeringar per kod
   function feedbackMd(t, s, it, full, link) {
@@ -693,6 +794,7 @@ ${FORMAT}
     L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
     if (par) { L.push('feedback: Paragraphs'); PARTS.forEach(([key, , , prop]) => { if (pp[key] != null) L.push(`${prop}: ${pp[key]}`); }); }
     else { L.push('feedback: Writing checklist', `markeringar: ${ms.length}`); CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); }); }
+    aiProps(it).forEach(x => L.push(x));
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
     L.push('## Till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '');
     if (it.praise) L.push(dec(it.praise), '');
@@ -700,6 +802,7 @@ ${FORMAT}
     if (par) { const todo = PARTS.filter(([key]) => pp[key] != null && pp[key] < 2); if (todo.length) L.push('## Uppföljning', '*Bocka av när eleven har förbättrat.*', ...todo.map(([key, , label]) => `- [ ] **${label}** (${PAR_LBL[pp[key]]})`), ''); }
     else if (ms.length) L.push('## Uppföljning', '*Bocka av när eleven har rättat.*', ...ms.map(m => `- [ ] **${m.code}** – ${m.bold || m.quote.replace(/\*/g, '')}`), '');
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
+    aiSection(it, dec, false).forEach(x => L.push(x));
     if (it.note) L.push(`*Om texten:* ${dec(it.note)}`, '');
     L.push('## Elevens text', studentTextMd(s), '');
     return L.join('\n');
@@ -785,11 +888,13 @@ ${FORMAT}
         }
         await v.writeNew(path, assessmentMd(t, s, it, full, link));
         res.files++;
+        const e = eff(it);
+        if (e.hold) { res.held = (res.held || []).concat(full); if (!link) res.nolink.push(full); continue; }
         if (link) {
           const txt = await v.readText(link);
           res.backup = await v.backupStudentFile(stamp, link, txt);
           let r = txt;
-          if (it.level != null) r = R.setProp(r, field, it.level).text;
+          if (e.level != null) r = R.setProp(r, field, e.level).text;
           if (t.wProfile !== false) PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) r = R.setProp(r, prop, it.areas[key]).text; });
           if (r !== txt) await v.writeText(link, r);
           res.students++;
@@ -829,9 +934,26 @@ ${FORMAT}
     return `<section class="card"><h3 class="h3">5. Claudes svar</h3>
       ${got.length ? `<p class="small">Svar finns för <b>${got.length}</b> av ${codes.length} texter${t.reply.klass ? ' och klassanalysen' : ''}.${codes.length > got.length ? ` <span class="warn-text">Saknas: ${codes.filter(c => !items[c]).join(', ')}</span>` : ''}${extra.length ? ` <span class="warn-text">Okända koder i svaret: ${extra.join(', ')}</span>` : ''}</p>` : '<p class="small muted">Kopiera hela svaret från Claude – från <code>=== T01 ===</code> till slutet – och klistra in här. Har du flera paket klistrar du in svaren efter varandra.</p>'}
       ${open ? `<textarea class="res-paste" data-bed-reply rows="6" placeholder="Klistra in Claudes svar här …"></textarea><div class="row gap"><button class="btn primary" data-bed="reply">Läs in svaret</button>${got.length ? '<button class="btn ghost" data-bed="replyclose">Avbryt</button>' : ''}</div>` : `<button class="btn ghost small-btn" data-bed="replyopen">Klistra in mer (fler paket eller ett nytt svar)</button>`}
+      ${(() => { const fl = got.filter(c => aiFlag(items[c])); return fl.length ? `<p class="small ai-box">⚠ <b>${fl.length} ${fl.length === 1 ? 'text är flaggad' : 'texter är flaggade'}</b> för misstänkt AI: ${fl.join(', ')}. Öppna dem nedan och välj vad som ska gälla – förvalt är att eleven har skrivit texten.</p>` : ''; })()}
       ${got.length ? reviewList(t) : ''}
     </section>
     ${got.length ? writeCard(t) : ''}`;
+  }
+  function aiTag(it) {
+    const f = aiFlag(it);
+    return f ? `<span class="tag ai-tag" title="Misstänkt AI-text – se nedan">⚠ AI ${f}${it.ai.conf ? ' · ' + B().esc(it.ai.conf) : ''}</span>` : '';
+  }
+  function aiBox(t, s, it) {
+    const { esc } = B();
+    const f = aiFlag(it);
+    if (!f) return '';
+    const a = it.ai.alt, summ = !isForm(t);
+    return `<div class="ai-box">
+      <p><b>⚠ ${f === 'hela' ? 'Hela texten' : 'Delar av texten'} misstänks vara skriven med AI</b>${it.ai.conf ? ` (säkerhet: ${esc(it.ai.conf)})` : ''}. Det är du som avgör – jämför gärna med elevens andra texter.</p>
+      ${it.ai.text ? `<div class="bed-fbprev">${mdHtml(it.ai.text)}</div>` : ''}
+      ${summ && f === 'delvis' ? `<p class="small">Om eleven har skrivit allt: <b>${esc(it.grade || '–')}</b>, nivå ${it.level ?? '–'} · Utan den misstänkta delen: <b>${a ? (a.none ? esc(a.text || 'för lite text') : `${esc(a.grade || '–')}</b>, nivå ${a.level ?? '–'}<b>`) : 'ingen separat bedömning'}</b></p>` : ''}
+      ${summ ? `<label class="field">Vad ska gälla? <select data-bedr="${s.code}|aidec">${AI_DEC.filter(([k2]) => k2 !== 'utan' || f === 'delvis').map(([k2, l]) => `<option value="${k2}" ${aiDec(it) === k2 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+    </div>`;
   }
   function reviewForm(t) {
     const { esc } = B();
@@ -848,9 +970,11 @@ ${FORMAT}
               : `<span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
             <span class="rev-areas">${CHECKLIST.filter(c => n[c[0]]).map(c => `<span class="tag" title="${esc(c[1])}">${c[0]} ${n[c[0]]}</span>`).join('')}</span>
             ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}`}
+${aiTag(it)}
             <button class="btn small-btn" data-bed-copyfb="${s.code}" title="Kopiera feedbacken med formatering">📋 Kopiera</button>
           </summary>
           <div class="bed-revbody">
+            ${aiBox(t, s, it)}
             ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
             <div class="bed-fbprev">${mdHtml(fbText(it))}</div>
             ${it.praise !== undefined ? `<label class="field">Positivt<textarea rows="2" data-bedr="${s.code}|praise">${esc(it.praise || '')}</textarea></label>` : ''}
@@ -875,10 +999,11 @@ ${FORMAT}
             <select data-bedr="${s.code}|grade">${GRADES.map(g => `<option ${g === it.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
             <label class="small">nivå <input type="number" min="1" max="10" class="numin" data-bedr="${s.code}|level" value="${it.level ?? ''}"></label>
             <span class="rev-areas">${PROFILE.map(([key, , label]) => `<label class="small" title="${label}">${label.split(' ')[0]} <input type="number" min="0" max="3" class="numin tiny" data-bedr="${s.code}|area:${key}" value="${it.areas && it.areas[key] != null ? it.areas[key] : ''}"></label>`).join('')}</span>
-            ${it.conf ? `<span class="tag ${it.conf.startsWith('låg') ? 'warn-tag' : ''}">${esc(it.conf)}</span>` : ''}
+            ${it.conf ? `<span class="tag ${it.conf.startsWith('låg') ? 'warn-tag' : ''}">${esc(it.conf)}</span>` : ''}${aiTag(it)}
             <button class="btn small-btn ghost" data-bed-copyfb="${s.code}" title="Kopiera feedbacken till eleven">📋 Feedback</button>
           </summary>
           <div class="bed-revbody">
+            ${aiBox(t, s, it)}
             ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
             <label class="field">Feedback till eleven<textarea rows="5" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
             <label class="field">Motivering<textarea rows="4" data-bedr="${s.code}|motivation">${esc(it.motivation || '')}</textarea></label>
@@ -927,7 +1052,7 @@ ${FORMAT}
       </div>
       <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${form ? (rows.length === 1 ? 'feedbackfil' : 'feedbackfiler') : (rows.length === 1 ? 'bedömning' : 'bedömningar')} till Obsidian`}</button>
       ${t.written ? `<p class="small muted">Senast skrivet ${esc(new Date(t.written.at).toLocaleString('sv-SE').slice(0, 16))}: ${t.written.files} bedömningsfiler, ${t.written.students} elevfiler.</p>` : ''}
-      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
+      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.held && d.held.length ? ` Avvaktar (AI-misstanke, inget skrivet i elevfilen): ${d.held.map(esc).join(', ')}.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
     </section>`;
   }
 
@@ -1086,7 +1211,10 @@ ${FORMAT}
     const ready = t.subs.filter(s => !s.skip);
     const missing = ready.filter(s => !s.sid).length;
     const pk = packages(t);
+    loadGrades(t).then(changed => { if (changed) B().render(); });
+    const withG = ready.filter(s => gradesOf(s.sid).length).length;
     return `<section class="card"><h3 class="h3">4. Paket till Claude</h3>
+      <p class="small muted">${withG ? `Betyg från elevfilerna (<i>tidigare betyg</i>, <i>prognosbetyg</i>) följer med för ${withG} av ${ready.length} elever – bara bokstaven, som jämförelse.` : `Finns fälten <i>tidigare betyg</i> eller <i>prognosbetyg</i> i elevfilerna följer betyget med som jämförelse (bara bokstaven).`} Elevens tidigare bedömda texter följer också med (bara nivåerna).</p>
       ${missing ? `<p class="warn-text small">${missing} ${missing === 1 ? 'text saknar' : 'texter saknar'} elev. De följer ändå med i paketet, men svaret kan inte kopplas till någon elev förrän du har valt.</p>` : ''}
       <div class="row gap wrap"><label class="field">Texter per paket <input type="number" class="numin" min="1" max="40" data-bedf="perPackage" value="${t.perPackage || 10}"></label>
         <span class="small muted">${ready.length} texter → ${pk.length} ${pk.length === 1 ? 'paket' : 'paket'}. Klistra in paketen i samma chatt, i ordning.</span></div>
@@ -1210,6 +1338,7 @@ ${FORMAT}
       const [code, f] = tg.dataset.bedr.split('|');
       if (code === 'KLASS') { t.reply.klass = tg.value; persist(t); return true; }
       const it = t.reply && t.reply.items[code]; if (!it) return true;
+      if (f === 'aidec') { it.aiDec = tg.value; persist(t); B().render(); return true; }
       if (f.startsWith('part:')) { it.parts = it.parts || {}; it.parts[f.slice(5)] = tg.value === '' ? null : Math.max(0, Math.min(2, +tg.value)); }
       else if (f.startsWith('area:')) { it.areas = it.areas || {}; const n = tg.value === '' ? null : Math.max(0, Math.min(3, +tg.value)); it.areas[f.slice(5)] = n; }
       else if (f === 'level') it.level = tg.value === '' ? null : Math.max(1, Math.min(10, +tg.value));

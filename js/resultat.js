@@ -474,5 +474,5 @@
     setTimeout(() => { if (!sess.rows || !sess.rows.length) doParse(); }, 30);
   });
 
-  window.Resultat = { render, onClick, onChange, parse, match: autoMatch, namesOf, setProp, seriesOf, collectSeries, nextKey, addNumberType, _sess: sess };
+  window.Resultat = { render, onClick, onChange, parse, match: autoMatch, namesOf, setProp, getProp, seriesOf, collectSeries, nextKey, addNumberType, _sess: sess };
 })();

@@ -703,6 +703,14 @@ Noah, k, med!: en kille</pre>
         ${fig('bed-skriv', 'Inställningar för skrivningen.')}
         ${tip('Precis som för resultaten: stäng Obsidian helt innan du skriver. Appen tar en kopia av varje fil den ändrar, och ändrar bara de fält som står ovan i elevfilerna. Elever som inte är kopplade till en elevfil får bara bedömningsfilen.', 'warn')}
         <p><b>Färdighet åk 9</b> är samma text placerad på åk 9-skalan, utan glidande skala. Ett C i åk 7 och ett C i åk 8 ser lika ut som betyg, men färdigheten visar om eleven faktiskt har blivit bättre.</p>
+        <h3 id="g-bed-ai">Misstänkt AI-text</h3>
+        <p>Claude flaggar texter där något tyder på att hela eller delar av texten är skriven med AI, till exempel en nivå som inte stämmer med elevens tidigare texter eller ett plötsligt stilbyte. Som jämförelse följer elevens tidigare bedömda texter (bara nivåerna) och betygen i elevfilens fält <i>tidigare betyg</i> och <i>prognosbetyg</i> (bara bokstaven) med i paketet – inga namn. Fälten läses automatiskt om elevfilen är kopplad; finns de inte hoppas de över. Flaggade texter får en röd markering i steg 5 med citat och motivering. Vid <i>delvis</i> får du två bedömningar: om eleven har skrivit allt, och utan den misstänkta delen.</p>
+        <ul>
+          <li><b>Räkna hela texten</b> är förvalt – det som gäller om du inte väljer något.</li>
+          <li><b>Räkna utan misstänkt del</b> använder bedömningen av resten av texten.</li>
+          <li><b>Avvakta</b> skriver bedömningsfilen men inget i elevfilen, tills du har bestämt dig.</li>
+        </ul>
+        <p>Bedömningsfilen får <i>AI-misstanke</i>, <i>AI-säkerhet</i> och <i>AI-beslut</i> som egenskaper och ett eget avsnitt i lärardelen. Feedbacken till eleven nämner aldrig AI. Det är alltid du som avgör.</p>
         <h3 id="g-bed-formativ">Formativ feedback – Writing checklist</h3>
         <p>Välj <b>+ Ny formativ feedback</b> (eller byt <i>Typ</i> överst i en uppgift). Texterna läses in och anonymiseras som vanligt, men Claude sätter <b>inget betyg</b>. I stället citeras meningar ur elevens text i kursiv, med felet i <b>fetstil</b>, och under står koden ur Writing checklist – <i>V, CL, AP, SP, S, F, Prep, WO</i> – ibland med ett kort tips. Eleven får själv lista ut vad som ska rättas.</p>
         <ul>

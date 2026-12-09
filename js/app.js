@@ -6,8 +6,17 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.5.0';
+  const APP_VERSION = '3.7.0';
   const CHANGELOG = [
+    { v: '3.7.0', date: '2026-12-07', items: [
+      'Paketet tar med elevens tidigare betyg och prognosbetyg från elevfilen i Obsidian (bara bokstaven) som jämförelse, bredvid tidigare bedömda texter.'
+    ] },
+    { v: '3.6.0', date: '2026-12-07', items: [
+      'Misstänkt AI-text: Claude flaggar (nej, delvis, hela) med säkerhet, citat och motivering – vid delvis även en bedömning utan den misstänkta delen.',
+      'Elevens tidigare nivå följer med i paketet (bara siffror) som jämförelse.',
+      'I granskningen väljer du Räkna hela texten (förval), Räkna utan misstänkt del eller Avvakta.',
+      'Bedömnings- och feedbackfilen får AI-misstanke, AI-säkerhet och AI-beslut samt ett avsnitt i lärardelen. Elevfeedbacken nämner aldrig AI.'
+    ] },
     { v: '3.5.0', date: '2026-12-07', items: [
       'Formativ feedback kan nu ha fokus Paragraphs (åk 7–8): topic sentence, supporting sentences, on topic, concluding sentence, linking words och nytt stycke – med samma begrepp som i genomgången.',
       'Varje del får 0–2 (saknas, delvis, fungerar), som kan ändras i granskningen och skrivs som egenskaper (Par topic …) i feedbackfilen.',
