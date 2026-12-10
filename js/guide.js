@@ -514,7 +514,7 @@ Noah, k, med!: en kille</pre>
     },
     {
       id: 'g-logg', icon: '📝', title: 'Elevlogg', lead: 'Skriv upp vad som händer under lektionen och se mönster per elev, klass och vecka.',
-      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
+      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-avvisning', 'Avvisning från lektionen'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
       body: () => `
         <p>Elevloggen är för dina egna anteckningar om vad som händer på lektionerna – <b>både positivt och negativt</b>. Den använder samma elever och samma bänkplaceringar som resten av appen, så du behöver inte lägga in något två gånger.</p>
         <h3 id="g-logg-lektion">Under lektionen</h3>
@@ -560,6 +560,15 @@ Noah, k, med!: en kille</pre>
         <p><b>📈 Effekt</b> på elevens sida visar, för varje plan och varje ✓ Gjort, hur många gånger beteendet hände före och efter – så att du ser om det hjälpte.</p>
         <p><b>Ofta inblandade tillsammans:</b> klassvyn visar elever som ofta är med i samma negativa händelser. Tryck <b>Ska inte sitta med varandra</b> så håller bänkplaceringen isär dem nästa gång du lottar.</p>
         <p>Under ⚡ Händelser står också i vilka <b>situationer</b> negativa händelser oftast sker, med förslag på hur de kan förebyggas.</p>
+        <h3 id="g-logg-avvisning">Avvisning från lektionen</h3>
+        <p>När du antecknar en negativ händelse kan du bocka i <b>🚪 Eleven avvisades från lektionen</b>. Varför framgår av det du valt (till exempel <i>Pratar under genomgång</i>) och av anteckningen. Fyll i:</p>
+        <ul>
+          <li><b>Hur länge</b> – resten av lektionen, eller en stund (antal minuter).</li>
+          <li><b>Vart</b> – utanför klassrummet, annat rum eller annan lärare, expeditionen eller rektor, elevhälsan.</li>
+          <li><b>Hur gick det</b> – kom tillbaka och det fungerade, kom tillbaka men fortsatte, kom inte tillbaka, gick inte ut. Det kan du fylla i efteråt genom att ändra händelsen (✎).</li>
+          <li><b>Vem har fått veta</b> – mentor, vårdnadshavare, rektor, elevhälsan.</li>
+        </ul>
+        <p>En avvisning markeras automatiskt för uppföljning (⚑). Fliken <b>🚪 Avvisningar</b> visar statistiken: hur många, vilka elever och klasser, varför, i vilka situationer, hur det gick, hur länge, vart, veckodag, tid på dagen och vecka för vecka. Filtrera på klass, elev, period och ämne. I elevvyn och klassvyn finns en ruta med antalet avvisningar som tar dig direkt dit. Avvisningar kommer också med i sammanställningen inför möte och i elevens loggfil i Obsidian.</p>
         <h3 id="g-logg-uppm">Att uppmärksamma</h3>
         <p>Det är lätt att anteckningarna mest blir negativa – och att de tysta eleverna inte syns alls. Rutan <b>☀️ Att uppmärksamma</b> visar två grupper:</p>
         <ul>

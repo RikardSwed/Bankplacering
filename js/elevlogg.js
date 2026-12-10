@@ -120,6 +120,18 @@
   const REL_LEVELS = [[1, 'Svag'], [2, 'Osäker'], [3, 'Bra'], [4, 'Mycket bra']];
   const RESPONSES = [['', 'Ingen tillsägelse'], ['direct', 'Rättade sig direkt'], ['again', 'Slutade en stund – men gjorde om det'], ['after', 'Rättade sig efter flera'], ['not', 'Rättade sig inte']];
   const RESP_LABEL = Object.fromEntries(RESPONSES);
+  // Avvisning från lektionen
+  const DIS_LEN = [['rest', 'Resten av lektionen'], ['min', 'En stund']];
+  const DIS_WHERE = [['korridor', 'Utanför klassrummet'], ['rum', 'Annat rum / annan lärare'], ['exp', 'Expeditionen / rektor'], ['ehm', 'Elevhälsan'], ['annat', 'Annat']];
+  const DIS_OUT = [['ok', 'Kom tillbaka och det fungerade'], ['cont', 'Kom tillbaka men fortsatte'], ['no', 'Kom inte tillbaka'], ['stay', 'Gick inte ut'], ['', 'Inte ifyllt än']];
+  const DIS_INF = [['mentor', 'Mentor'], ['hem', 'Vårdnadshavare'], ['rektor', 'Rektor'], ['ehm', 'Elevhälsan']];
+  const lblOf = (list, v) => (list.find(x => x[0] === v) || [, ''])[1];
+  const isDis = e => !!(e && e.dismiss);
+  function disText(e) {
+    const x = e.dismiss; if (!x) return '';
+    const len = x.len === 'min' ? (x.min ? `${x.min} min` : 'en stund') : 'resten av lektionen';
+    return [len, x.where ? lblOf(DIS_WHERE, x.where).toLowerCase() : '', x.outcome ? lblOf(DIS_OUT, x.outcome).toLowerCase() : 'hur det gick är inte ifyllt'].filter(Boolean).join(' · ');
+  }
 
   // ---------- Hjälpfunktioner ----------
   const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -206,7 +218,7 @@
     const { esc } = B();
     ensureClass();
     if (!loaded) { v.innerHTML = '<section class="card"><p class="muted">Läser in elevloggen …</p></section>'; return; }
-    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
+    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['avvisning', '🚪 Avvisningar'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
     const follow = entries.filter(e => e.followUp && !e.followDone).length;
     const nLadder = ladderAll().length;
     v.innerHTML = `<div class="wrap elog">
@@ -219,7 +231,7 @@
       <div id="elog-body"></div>
     </div>`;
     const body = $('#elog-body', v);
-    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
+    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, avvisning: renderDismiss, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
     fillObsidian(v);
   }
 
@@ -251,6 +263,7 @@
         ${(e.others || []).length ? `<div class="small">med ${e.others.map(id => esc(nm(id))).join(', ')}</div>` : ''}
         ${(e.context || []).length ? `<div class="small muted">Situation: ${e.context.map(ctxLabel).map(esc).join(', ')}</div>` : ''}
         ${e.response ? `<div class="small resp ${e.response}">${esc(RESP_LABEL[e.response])}</div>` : ''}
+        ${isDis(e) ? `<div class="small dis-line">🚪 <b>Avvisad</b> – ${esc(disText(e))}${(e.dismiss.informed || []).length ? ` · informerat: ${e.dismiss.informed.map(v2 => lblOf(DIS_INF, v2).toLowerCase()).join(', ')}` : ''}</div>` : ''}
         ${e.action ? `<div class="small"><span class="muted">Åtgärd:</span> ${esc(e.action)}</div>` : ''}
         ${e.note ? `<div class="small ee-note">${esc(e.note)}</div>` : ''}
         ${(e.neighbors || []).length ? `<div class="small muted">Satt bredvid ${e.neighbors.map(id => esc(nm(id))).join(', ')}</div>` : ''}
@@ -372,6 +385,7 @@
         <div class="el-stat pos"><b>${nPos}</b><span>positiva</span></div>
         <div class="el-stat"><b>${respTot ? Math.round(100 * resp.direct / respTot) + ' %' : '–'}</b><span>rättade sig direkt vid tillsägelse</span></div>
         <div class="el-stat"><b>${list.length - own.length}</b><span>gånger inblandad hos andra</span></div>
+        ${(() => { const dz = own.filter(isDis); return dz.length ? `<button class="el-stat neg dis-stat" data-eldisgo="${s.id}" title="Visa i Avvisningar"><b>${dz.length}</b><span>🚪 ${dz.length === 1 ? 'avvisning' : 'avvisningar'}</span></button>` : ''; })()}
       </div>
       <div class="el-cols">
         <div><h3 class="h3">Vad har hänt</h3>${behRows.length ? behRows.map(([key, n]) => { const [lab, kind] = key.split('|'); return `<div class="bar-row"><span>${esc(lab)}</span><span class="bar ${kind}" style="--w:${Math.round(100 * n / maxB)}%"></span><b>${n}</b></div>`; }).join('') : '<p class="muted small">Inget under perioden.</p>'}</div>
@@ -500,6 +514,7 @@
         else if ((e.others || []).length) bits.push('tillsammans med ' + esc(others(e.others)));
         if ((e.context || []).length) bits.push('innan: ' + esc(e.context.map(ctxLabel).join(', ').toLowerCase()));
         if (e.response && !inv) bits.push(esc(RESP_LABEL[e.response].toLowerCase()));
+        if (isDis(e) && !inv) bits.push('avvisad: ' + esc(disText(e)));
         if (e.action && !inv) bits.push('åtgärd: ' + esc(e.action));
         if (P.notes && e.note && !inv) bits.push(`<i>${esc(e.note)}</i>`);
         return `<tr class="${e.kind}"><td class="d">${esc(shortDay(e.date))} ${esc(hm(e.ts))}${e.subject ? `<br><span class="m">${esc(e.subject)}</span>` : ''}</td><td>${e.kind === 'pos' ? '+' : '−'}</td><td>${esc(labelOf(e))}</td><td>${bits.join('<br>')}</td></tr>`;
@@ -635,7 +650,8 @@
     return `<section class="card">
       <h2 class="h">${esc(k.name)} <span class="muted small">${PERIODS.find(x => x[0] === st.period)[1].toLowerCase()}</span></h2>
       <div class="el-stats"><div class="el-stat neg"><b>${neg.length}</b><span>negativa</span></div><div class="el-stat pos"><b>${pos.length}</b><span>positiva</span></div>
-        <div class="el-stat"><b>${k.students.length - none.length}</b><span>elever med anteckningar</span></div></div>
+        <div class="el-stat"><b>${k.students.length - none.length}</b><span>elever med anteckningar</span></div>
+        ${(() => { const dz = list.filter(isDis); return dz.length ? `<button class="el-stat neg dis-stat" data-eldisclassgo="${k.id}" title="Visa i Avvisningar"><b>${dz.length}</b><span>🚪 avvisningar (${new Set(dz.map(e => e.studentId)).size} elever)</span></button>` : ''; })()}</div>
       <h3 class="h3">Vanligast</h3>
       <div class="chips">${behs.slice(0, 10).map(([lab, c]) => `<span class="chip sm ${c.kind === 'pos' ? 'okc' : 'bad'}">${esc(lab)} <b>${c.n}</b></span>`).join('') || '<span class="muted small">Inget under perioden.</span>'}</div>
       ${cols.length ? `<h3 class="h3">Elever och beteenden</h3>
@@ -794,6 +810,15 @@
           <div class="chips">${L.contexts.filter(c => !c.hidden).map(c => `<button type="button" class="chip ${(d.context || []).includes(c.id) ? 'on' : ''}" data-fctx="${c.id}">${esc(c.label)}</button>`).join('')}
             ${addingCtx ? `<span class="newbeh"><input id="f-newctx" placeholder="Annan situation"><button type="button" class="btn small-btn primary" data-fnewctx>Lägg till</button></span>` : '<button type="button" class="chip ghostchip" data-faddctx>+ Annat</button>'}</div></div>
         ${d.kind === 'neg' ? `<div class="fsec"><b class="small">Tillsägelse</b><div class="seg sm respseg">${RESPONSES.map(([v2, l]) => `<button type="button" class="${d.response === v2 ? 'on' : ''}" data-fresp="${v2}">${l}</button>`).join('')}</div></div>` : ''}
+        ${d.kind === 'neg' ? `<div class="fsec dis-sec ${d.dismiss ? 'on' : ''}"><label class="check"><input type="checkbox" data-fdis ${d.dismiss ? 'checked' : ''}> <b>🚪 Eleven avvisades från lektionen</b></label>
+          ${d.dismiss ? `<div class="dis-body">
+            <p class="small muted">Varför: välj vad som hände ovan och skriv gärna mer i anteckningen.</p>
+            <div class="row wrap gap"><div class="seg sm">${DIS_LEN.map(([v2, l]) => `<button type="button" class="${d.dismiss.len === v2 ? 'on' : ''}" data-fdislen="${v2}">${l}</button>`).join('')}</div>
+              ${d.dismiss.len === 'min' ? `<label class="small">minuter <input type="number" min="1" max="90" class="numin" data-fdismin value="${d.dismiss.min || ''}"></label>` : ''}</div>
+            <b class="small">Vart?</b><div class="chips">${DIS_WHERE.map(([v2, l]) => `<button type="button" class="chip ${d.dismiss.where === v2 ? 'on' : ''}" data-fdiswhere="${v2}">${l}</button>`).join('')}</div>
+            <b class="small">Hur gick det?</b> <span class="small muted">(kan fyllas i senare)</span><div class="chips">${DIS_OUT.map(([v2, l]) => `<button type="button" class="chip ${(d.dismiss.outcome || '') === v2 ? 'on' : ''}" data-fdisout="${v2}">${l}</button>`).join('')}</div>
+            <b class="small">Vem har fått veta?</b><div class="chips">${DIS_INF.map(([v2, l]) => `<button type="button" class="chip ${(d.dismiss.informed || []).includes(v2) ? 'on' : ''}" data-fdisinf="${v2}">${l}</button>`).join('')}</div>
+          </div>` : ''}</div>` : ''}
         ${d.kind === 'neg' && d.behaviorId ? (() => { const sug = actionsFor(d.behaviorId, 'stund').slice(0, 4); const plan = planFor(sid, d.behaviorId); return (plan ? `<div class="fsec plan-box"><b class="small">Din plan för ${esc(info.s.name)}:</b><div class="small ee-note">${esc(plan)}</div></div>` : '') + (sug.length ? `<div class="fsec"><b class="small">Förslag i stunden</b><div class="chips">${sug.map(a => `<button type="button" class="chip sugchip" data-fsug="${a.id}">${esc(a.text)}</button>`).join('')}</div></div>` : ''); })() : ''}
         <div class="row wrap gap">
           <label class="field grow">Åtgärd <span class="muted small">(valfritt)</span><input data-ffield="action" value="${esc(d.action)}" list="f-actions" placeholder="t.ex. flyttade eleven, samtal efter lektionen"><datalist id="f-actions">${prevActions.map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
@@ -807,10 +832,14 @@
       if (adding) setTimeout(() => { const i = $('#f-newbeh'); if (i) i.focus(); }, 0);
     };
     m.oninput = e => { const f = e.target.dataset.ffield; if (f) d[f] = e.target.value; };
-    m.onchange = e => { if (e.target.matches('[data-ffollow]')) d.followUp = e.target.checked; };
+    m.onchange = e => {
+      if (e.target.matches('[data-ffollow]')) d.followUp = e.target.checked;
+      if (e.target.matches('[data-fdis]')) { d.dismiss = e.target.checked ? { len: 'rest', min: 5, where: 'korridor', outcome: '', informed: [] } : null; if (e.target.checked) d.followUp = true; draw(); }
+      if (e.target.matches('[data-fdismin]') && d.dismiss) d.dismiss.min = Math.max(1, +e.target.value || 0) || null;
+    };
     m.onclick = e => {
       const t = e.target;
-      const kb = t.closest('[data-fkind]'); if (kb) { if (d.kind !== kb.dataset.fkind) { d.kind = kb.dataset.fkind; d.behaviorId = null; if (d.kind === 'pos') d.response = ''; } draw(); return; }
+      const kb = t.closest('[data-fkind]'); if (kb) { if (d.kind !== kb.dataset.fkind) { d.kind = kb.dataset.fkind; d.behaviorId = null; if (d.kind === 'pos') { d.response = ''; d.dismiss = null; } } draw(); return; }
       const bb = t.closest('[data-fbeh]'); if (bb) { d.behaviorId = d.behaviorId === bb.dataset.fbeh ? null : bb.dataset.fbeh; draw(); return; }
       if (t.closest('[data-faddbeh]')) { adding = true; draw(); return; }
       if (t.closest('[data-fnewbeh]')) {
@@ -823,6 +852,13 @@
       const ob = t.closest('[data-fother]'); if (ob) { const id = ob.dataset.fother; d.others = d.others.includes(id) ? d.others.filter(x => x !== id) : [...d.others, id]; draw(); return; }
       if (t.closest('[data-fshowall]')) { showAll = true; draw(); return; }
       const rb = t.closest('[data-fresp]'); if (rb) { d.response = rb.dataset.fresp; draw(); return; }
+      if (d.dismiss) {
+        const x = d.dismiss;
+        const a1 = t.closest('[data-fdislen]'); if (a1) { x.len = a1.dataset.fdislen; draw(); return; }
+        const a2 = t.closest('[data-fdiswhere]'); if (a2) { x.where = x.where === a2.dataset.fdiswhere ? '' : a2.dataset.fdiswhere; draw(); return; }
+        const a3 = t.closest('[data-fdisout]'); if (a3) { x.outcome = a3.dataset.fdisout; draw(); return; }
+        const a4 = t.closest('[data-fdisinf]'); if (a4) { const v2 = a4.dataset.fdisinf; x.informed = (x.informed || []).includes(v2) ? x.informed.filter(y => y !== v2) : [...(x.informed || []), v2]; draw(); return; }
+      }
       const cb = t.closest('[data-fctx]'); if (cb) { const id = cb.dataset.fctx; d.context = d.context.includes(id) ? d.context.filter(x => x !== id) : [...d.context, id]; draw(); return; }
       if (t.closest('[data-faddctx]')) { addingCtx = true; draw(); setTimeout(() => { const i = $('#f-newctx'); if (i) i.focus(); }, 0); return; }
       if (t.closest('[data-fnewctx]')) { const label = ($('#f-newctx').value || '').trim(); if (!label) return; const c = { id: uid(), label }; L.contexts.push(c); B().save(); d.context.push(c.id); addingCtx = false; draw(); return; }
@@ -834,7 +870,7 @@
         d.note = d.note.trim(); d.action = d.action.trim();
         put(d);
         m.close();
-        toast(old ? 'Ändringen är sparad.' : `Antecknat: ${info.s.name} – ${labelOf(d)}`);
+        toast(old ? 'Ändringen är sparad.' : `Antecknat: ${info.s.name} – ${labelOf(d)}${d.dismiss ? ' (avvisad)' : ''}`);
       }
     };
     m.onclose = () => { m.onclick = null; m.oninput = null; m.onchange = null; m.classList.remove('mid'); B().render(); };
@@ -1091,6 +1127,67 @@
     </section>${detail}`;
   }
 
+  // ---------- Avvisningar ----------
+  function renderDismiss(body) {
+    const { S, esc } = B();
+    const idx = studentIndex();
+    const from = periodStart();
+    const all = entries.filter(e => isEvent(e) && isDis(e) && (st.subj === 'all' || e.subject === st.subj));
+    const inClass = e => !st.disClass || st.disClass === 'all' || e.classId === st.disClass;
+    const inStud = e => !st.disStud || e.studentId === st.disStud;
+    const list = all.filter(e => e.date >= from && inClass(e) && inStud(e)).sort((a, b) => b.ts.localeCompare(a.ts));
+    const nm = id => (idx.get(id) ? idx.get(id).s.name : '(borttagen elev)');
+    const clsName = id => ((B().klass(id) || {}).name || '?');
+    const bars = pairs => { const max = Math.max(1, ...pairs.map(x => x[1])); return pairs.length ? pairs.map(([l, n]) => `<div class="bar-row"><span>${esc(l)}</span><span class="bar neg" style="--w:${Math.round(100 * n / max)}%"></span><b>${n}</b></div>`).join('') : '<p class="muted small">–</p>'; };
+    const countBy = (items, fn) => { const m = new Map(); items.forEach(e => [].concat(fn(e)).forEach(k2 => { if (k2) m.set(k2, (m.get(k2) || 0) + 1); })); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    const allClasses = !st.disClass || st.disClass === 'all';
+    const studs = new Set(list.map(e => e.studentId));
+    const rest = list.filter(e => e.dismiss.len !== 'min').length;
+    const withOut = list.filter(e => e.dismiss.outcome);
+    const okN = withOut.filter(e => e.dismiss.outcome === 'ok').length;
+    const open = list.filter(e => !e.dismiss.outcome).length;
+    const weeks = [];
+    for (let i = 7; i >= 0; i--) { const mon = addDays(mondayOf(today()), -7 * i); weeks.push({ mon, w: isoWeek(mon), n: 0 }); }
+    all.filter(e => inClass(e) && inStud(e)).forEach(e => { const w = weeks.find(x => e.date >= x.mon && e.date < addDays(x.mon, 7)); if (w) w.n++; });
+    const maxW = Math.max(1, ...weeks.map(w => w.n));
+    const studOpts = [...new Set(all.filter(inClass).map(e => e.studentId))].map(id => [id, nm(id)]).sort((a, b) => a[1].localeCompare(b[1], 'sv'));
+    const lenLbl = e => e.dismiss.len === 'min' ? (e.dismiss.min ? (e.dismiss.min <= 5 ? 'Upp till 5 min' : e.dismiss.min <= 15 ? '6–15 min' : 'Mer än 15 min') : 'En stund') : 'Resten av lektionen';
+    body.innerHTML = `<section class="card">
+      <h2 class="h">🚪 Avvisningar</h2>
+      <p class="small muted">Händelser där eleven avvisades från lektionen. Bocka i <i>🚪 Eleven avvisades från lektionen</i> när du antecknar en negativ händelse. <i>Hur gick det?</i> kan du fylla i efteråt genom att ändra händelsen (✎).</p>
+      <div class="row wrap gap">
+        <label class="field">Klass <select data-eldisclass><option value="all">Alla klasser</option>${S.classes.map(k => `<option value="${k.id}" ${st.disClass === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
+        <label class="field">Elev <select data-eldisstud><option value="">Alla elever</option>${studOpts.map(([id, n2]) => `<option value="${id}" ${st.disStud === id ? 'selected' : ''}>${esc(n2)}</option>`).join('')}</select></label>
+        <label class="field">Period <select data-elperiod>${PERIODS.map(([v2, l]) => `<option value="${v2}" ${st.period === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field">Ämne <select data-elsubj><option value="all">Alla ämnen</option>${cfg().subjects.map(x => `<option ${st.subj === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      </div>
+      <div class="el-stats">
+        <div class="el-stat neg"><b>${list.length}</b><span>${list.length === 1 ? 'avvisning' : 'avvisningar'}</span></div>
+        <div class="el-stat"><b>${studs.size}</b><span>${studs.size === 1 ? 'elev' : 'olika elever'}</span></div>
+        <div class="el-stat"><b>${rest}</b><span>resten av lektionen</span></div>
+        <div class="el-stat"><b>${withOut.length ? Math.round(100 * okN / withOut.length) + ' %' : '–'}</b><span>kom tillbaka och det fungerade</span></div>
+        ${open ? `<div class="el-stat"><b>${open}</b><span>utan ifyllt resultat</span></div>` : ''}
+      </div>
+      ${list.length ? `<div class="el-cols">
+        <div>${st.disStud ? '' : `<h3 class="h3">Elever</h3>${bars(countBy(list, e => nm(e.studentId) + (allClasses ? ' (' + clsName(e.classId) + ')' : '')).slice(0, 12))}`}
+          ${allClasses ? `<h3 class="h3">Klass</h3>${bars(countBy(list, e => clsName(e.classId)))}` : ''}
+          <h3 class="h3">Varför</h3>${bars(countBy(list, e => labelOf(e)))}
+          <h3 class="h3">Situation</h3>${bars(countBy(list, e => (e.context || []).map(ctxLabel)))}
+          <h3 class="h3">Tillsägelse innan</h3>${bars(countBy(list, e => e.response ? RESP_LABEL[e.response] : 'Ingen tillsägelse antecknad'))}</div>
+        <div><h3 class="h3">Hur gick det</h3>${bars(countBy(list, e => lblOf(DIS_OUT, e.dismiss.outcome || '')))}
+          <h3 class="h3">Hur länge</h3>${bars(countBy(list, lenLbl))}
+          <h3 class="h3">Vart</h3>${bars(countBy(list, e => e.dismiss.where ? lblOf(DIS_WHERE, e.dismiss.where) : 'Inte angivet'))}
+          <h3 class="h3">Veckodag</h3>${bars([0, 1, 2, 3, 4].map(i => [WD[i], list.filter(e => wdIdx(e.date) === i).length]))}
+          <h3 class="h3">Tid på dagen</h3>${bars(TIME_BUCKETS.map(([a, b2, l]) => [l, list.filter(e => hm(e.ts) >= a && hm(e.ts) < b2).length]))}
+          <h3 class="h3">Vem har fått veta</h3>${bars(DIS_INF.map(([v2, l]) => [l, list.filter(e => (e.dismiss.informed || []).includes(v2)).length]).filter(x => x[1]))}</div>
+      </div>
+      <h3 class="h3">Vecka för vecka</h3>
+      <div class="week-bars">${weeks.map(w => `<div class="wb"><div class="wb-col" title="v. ${w.w}: ${w.n}"><span class="wb-neg" style="height:${Math.round(70 * w.n / maxW)}px"></span></div><span class="small">v.${w.w}</span><b class="small">${w.n || ''}</b></div>`).join('')}</div>
+      <h3 class="h3">Alla tillfällen (${list.length})</h3>
+      <div class="elog-list">${list.map(e => entryHTML(e, { idx, showClass: true })).join('')}</div>` : '<p class="muted">Inga avvisningar under perioden.</p>'}
+    </section>`;
+  }
+
   // ---------- Händelser ----------
   function onClick(e) {
     const t = e.target;
@@ -1099,6 +1196,8 @@
     const cp = t.closest('[data-elcopyplan]');
     if (cp) { const ta = cp.closest('.plan-item').querySelector('textarea'); const txt = `${cp.dataset.label}: ${ta.value}`; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Planen är kopierad – klistra in den i Obsidian.'), () => toast('Kunde inte kopiera.')); return true; }
     const vb = t.closest('[data-elview]'); if (vb) { st.view = vb.dataset.elview; B().render(); return true; }
+    const dg = t.closest('[data-eldisgo]'); if (dg) { const i2 = studentIndex().get(dg.dataset.eldisgo); st.view = 'avvisning'; st.disStud = dg.dataset.eldisgo; st.disClass = i2 ? i2.k.id : 'all'; B().render(); return true; }
+    const dc = t.closest('[data-eldisclassgo]'); if (dc) { st.view = 'avvisning'; st.disClass = dc.dataset.eldisclassgo; st.disStud = ''; B().render(); return true; }
     if (t.closest('[data-elfollow]')) { st.view = 'klass'; st.onlyFollow = true; st.period = 'all'; B().render(); return true; }
     const lg = t.closest('[data-ellog]'); if (lg) { openEntry(lg.dataset.ellog, null, lg.dataset.kind); return true; }
     const mt = t.closest('[data-elmeeting]'); if (mt) { openMeeting(mt.dataset.elmeeting); return true; }
@@ -1163,6 +1262,8 @@
     const t = e.target;
     if (window.Obsidian && window.Obsidian.onChange(e)) return true;
     const L = cfg();
+    if (t.matches('[data-eldisclass]')) { st.disClass = t.value; st.disStud = ''; B().render(); return true; }
+    if (t.matches('[data-eldisstud]')) { st.disStud = t.value; B().render(); return true; }
     if (t.matches('[data-elclass]')) { st.classId = t.value; st.subject = L.classSubject[t.value] || st.subject; st.studentId = null; B().render(); return true; }
     if (t.matches('[data-elsubject]')) { st.subject = t.value; L.classSubject[st.classId] = t.value; B().save(); B().render(); return true; }
     if (t.matches('[data-elsource]')) { L.classSource[st.classId] = t.value; B().save(); B().render(); return true; }
@@ -1279,6 +1380,7 @@
       if ((e.others || []).filter(x => x !== sid).length && !inv) bits.push('med ' + e.others.map(nm).join(', '));
       if ((e.context || []).length) bits.push('situation: ' + e.context.map(ctxLabel).join(', ').toLowerCase());
       if (e.response) bits.push(RESP_LABEL[e.response].toLowerCase());
+      if (isDis(e)) bits.push('🚪 avvisad: ' + disText(e) + ((e.dismiss.informed || []).length ? ', informerat: ' + e.dismiss.informed.map(v2 => lblOf(DIS_INF, v2).toLowerCase()).join(', ') : ''));
       if (e.action) bits.push('åtgärd: ' + e.action);
       md += `- **${shortDay(e.date)} ${hm(e.ts)}** ${e.kind === 'pos' ? '➕' : '➖'} ${labelOf(e)}${bits.length ? ' – ' + bits.join(' · ') : ''}${e.followUp ? (e.followDone ? ' ✓ uppföljd' : ' ⚑ följ upp') : ''}\n`;
       if (e.note && !inv) md += `  - ${e.note.replace(/\n/g, ' ')}\n`;
@@ -1304,6 +1406,6 @@
       tx.oncomplete = res; tx.onerror = res;
     });
   }
-  window.Elevlogg = { render, onClick, onChange, summary, openLesson, studentExport, replaceAll, view: () => st.view, setView: v => { st.view = v; }, _entries: () => entries };
+  window.Elevlogg = { openEntry, render, onClick, onChange, summary, openLesson, studentExport, replaceAll, view: () => st.view, setView: v => { st.view = v; }, _entries: () => entries };
   if (window.indexedDB) load(); else { loaded = true; loadErr = new Error('Ingen IndexedDB'); }
 })();

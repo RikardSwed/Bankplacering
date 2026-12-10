@@ -1004,3 +1004,11 @@ input.par-0 { background: #fde8e4; } input.par-1 { background: #fdf3d8; } input.
 .ai-tag { background: #fde8e4 !important; color: #9b2c1c !important; border-color: #f1b5a8 !important; }
 .ai-box { border: 1px solid #f1b5a8; background: #fff6f3; border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
 .ai-box p { margin: 0 0 8px; }
+
+/* v3.8.0 – avvisning från lektionen */
+.dis-sec { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; }
+.dis-sec.on { border-style: solid; border-color: #f1b5a8; background: #fff6f3; }
+.dis-body { display: grid; gap: 6px; margin-top: 6px; }
+.dis-line { color: #9b2c1c; }
+button.el-stat.dis-stat { cursor: pointer; font: inherit; text-align: inherit; }
+button.el-stat.dis-stat:hover { filter: brightness(.97); }

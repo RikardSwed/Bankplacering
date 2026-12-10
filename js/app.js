@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.7.0';
+  const APP_VERSION = '3.8.0';
   const CHANGELOG = [
+    { v: '3.8.0', date: '2026-12-07', items: [
+      'Elevlogg: en negativ händelse kan markeras som avvisning från lektionen – hur länge, vart, hur det gick (kan fyllas i senare) och vem som fått veta.',
+      'Ny flik 🚪 Avvisningar med statistik per elev, klass, orsak, situation, resultat, längd, veckodag, tid på dagen och vecka.',
+      'Antal avvisningar syns i elev- och klassvyn, i sammanställningen inför möte och i elevens loggfil i Obsidian.'
+    ] },
     { v: '3.7.0', date: '2026-12-07', items: [
       'Paketet tar med elevens tidigare betyg och prognosbetyg från elevfilen i Obsidian (bara bokstaven) som jämförelse, bredvid tidigare bedömda texter.'
     ] },
