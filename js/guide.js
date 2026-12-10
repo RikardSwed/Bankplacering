@@ -472,6 +472,10 @@ Noah, k, med!: en kille</pre>
           <li><b>Ändra datum</b> direkt i datumrutan, <b>↑ ↓</b> för att byta ordning (datumen står kvar), <b>✎</b> för att ändra vilka som sitter var och <b>×</b> för att ta bort.</li>
         </ul>
 
+        <h4>Flytta en elev till en annan grupp – planen ligger kvar</h4>
+        <p>Tryck <b>⇄ Flytta elev</b> ovanför planen. Välj eleven, gruppen eleven ska till och från vilket tillfälle ändringen gäller. Grupperna behåller sina rum och datum – bara eleven byter grupp, i alla kommande tillfällen. Ändringen gäller också grupperna som används vid nästa lottning. Kopiera eller skriv ut planen igen efteråt.</p>
+        <h4>⛔ Inte i grupprum just nu</h4>
+        <p>Under <i>Frånvarande, vill stanna kvar, inte i grupprum och löften</i> kan du markera elever som inte får sitta i grupprum tills vidare. De stannar i klassrummet medan gruppen går, flyttas ut ur grupprummen i de kommande tillfällena och lottas inte till grupprum. Siffran ⚠ vid namnet är antalet negativa händelser i grupprum i elevloggen.</p>
         <h4>Skjut fram – hela lektionen eller bara vissa grupper</h4>
         <p>När du trycker <b>↷ Skjut fram</b> väljer du vad som hände:</p>
         <ul>
@@ -514,7 +518,7 @@ Noah, k, med!: en kille</pre>
     },
     {
       id: 'g-logg', icon: '📝', title: 'Elevlogg', lead: 'Skriv upp vad som händer under lektionen och se mönster per elev, klass och vecka.',
-      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-avvisning', 'Avvisning från lektionen'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
+      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-grupprum', 'Händelser i grupprum'], ['g-logg-avvisning', 'Avvisning från lektionen'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
       body: () => `
         <p>Elevloggen är för dina egna anteckningar om vad som händer på lektionerna – <b>både positivt och negativt</b>. Den använder samma elever och samma bänkplaceringar som resten av appen, så du behöver inte lägga in något två gånger.</p>
         <h3 id="g-logg-lektion">Under lektionen</h3>
@@ -560,6 +564,8 @@ Noah, k, med!: en kille</pre>
         <p><b>📈 Effekt</b> på elevens sida visar, för varje plan och varje ✓ Gjort, hur många gånger beteendet hände före och efter – så att du ser om det hjälpte.</p>
         <p><b>Ofta inblandade tillsammans:</b> klassvyn visar elever som ofta är med i samma negativa händelser. Tryck <b>Ska inte sitta med varandra</b> så håller bänkplaceringen isär dem nästa gång du lottar.</p>
         <p>Under ⚡ Händelser står också i vilka <b>situationer</b> negativa händelser oftast sker, med förslag på hur de kan förebyggas.</p>
+        <h3 id="g-logg-grupprum">Händelser i grupprum</h3>
+        <p>Under <i>Vad hände precis innan</i> finns <b>Arbete i grupprum</b>. Sitter eleven i ett grupprum enligt dagens tillfälle i grupprumsplanen är det förvalt, och vilket grupprum och vilken grupp sparas med händelsen. Fliken <b>🏠 Grupprum</b> visar alla händelser i grupprum per elev – och där kan du direkt markera <b>⛔ Inte i grupprum</b>.</p>
         <h3 id="g-logg-avvisning">Avvisning från lektionen</h3>
         <p>När du antecknar en negativ händelse kan du bocka i <b>🚪 Eleven avvisades från lektionen</b>. Varför framgår av det du valt (till exempel <i>Pratar under genomgång</i>) och av anteckningen. Fyll i:</p>
         <ul>
@@ -720,6 +726,8 @@ Noah, k, med!: en kille</pre>
           <li>Delarna i varje område bedöms 0–2 (saknas, delvis, fungerar). De går att ändra i granskningen, skrivs som egenskaper (<i>Par topic</i>, <i>LW variety</i> …) i Obsidian, hamnar i uppföljningslistan när de inte fungerar än och räknas i klassanalysen.</li>
           <li><b>+ Nytt fokusområde:</b> klistra in genomgången eller materialet från något ni precis har gjort, vad eleverna skulle tänka på och – om du vill – vilka delar som ska bedömas. Området sparas och kan väljas i alla uppgifter. Kortnamnet används i egenskaperna i Obsidian.</li>
         </ul>
+        <h3 id="g-bed-stil">Feedbackstil 1–3</h3>
+        <p>Ovanför granskningen väljer du <b>feedbackstil</b> för 📋-knappen: <b>3 Formaterad</b> (som Claude skriver – rubriker, citat i kursiv och fel i fetstil), <b>2 Mellan</b> (rader och numrering men ingen fetstil eller kursiv) eller <b>1 Enkel</b> (vanlig löptext). Innehållet är detsamma – bara utseendet skiljer, så att feedbacken inte behöver se AI-gjord ut. Förhandsvisa stilen under varje elev. Alla tre versionerna skrivs till Obsidian, så att du kan välja där också.</p>
         <h3 id="g-bed-ai">Misstänkt AI-text</h3>
         <p>Claude flaggar texter där något tyder på att hela eller delar av texten är skriven med AI, till exempel en nivå som inte stämmer med elevens tidigare texter eller ett plötsligt stilbyte. Som jämförelse följer elevens tidigare bedömda texter (bara nivåerna) och betygen i elevfilens fält <i>tidigare betyg</i> och <i>prognosbetyg</i> (bara bokstaven) med i paketet – inga namn. Fälten läses automatiskt om elevfilen är kopplad; finns de inte hoppas de över. Flaggade texter får en röd markering i steg 5 med citat och motivering. Vid <i>delvis</i> får du två bedömningar: om eleven har skrivit allt, och utan den misstänkta delen.</p>
         <ul>

@@ -261,6 +261,7 @@ window.Grupprum = (() => {
       g.studentIds.forEach(sid => {
         const s = sById.get(sid) || {};
         if (s.grStay) { if (!l.main) sum += 300; return; }
+        if (s.grBan) return; // stannar i klassrummet ändå – påverkar inte var gruppen hamnar
         if (s.grPromise && l.main) sum += 400;
         if (st.last.get(sid) === l.id) sum += l.main ? 400 : 1000; // satt här senast
         sum += 15 * ((st.count.get(sid) || {})[l.id] || 0);      // varit här många gånger
@@ -298,7 +299,7 @@ window.Grupprum = (() => {
     const locs = locations(c, r);
     const e = {
       id: B().uid(), classId: c.classId, roomId: c.roomId, date: date || '', note, created: new Date().toISOString(),
-      groups: groups.map(g => ({ name: g.name, studentIds: [...g.studentIds], loc: g.loc })),
+      groups: benchBanned(B().klass(c.classId) || { students: [] }, groups.map(g => ({ name: g.name, studentIds: [...g.studentIds], loc: g.loc }))),
       locNames: Object.fromEntries(locs.map(l => [l.id, l.name]))
     };
     if (planned) { e.planned = true; e.order = nextOrder(c.classId); }
@@ -690,6 +691,105 @@ window.Grupprum = (() => {
     if (!m.open) m.showModal();
   }
 
+  // ---------- Elever som inte får sitta i grupprum just nu ----------
+  // Flyttar eleven till klassrummet i alla kommande tillfällen (samma grupp, men i klassrummet)
+  function benchInPlan(classId, sid) {
+    let n = 0;
+    ordered(classId).plan.forEach(h => {
+      const g = h.groups.find(x => x.loc !== MAIN && x.studentIds.includes(sid));
+      if (!g) return;
+      g.studentIds = g.studentIds.filter(x => x !== sid);
+      const m = h.groups.find(x => x.loc === MAIN && x.name === g.name);
+      if (m) m.studentIds.push(sid); else h.groups.push({ name: g.name, studentIds: [sid], loc: MAIN });
+      h.groups = h.groups.filter(x => x.studentIds.length);
+      n++;
+    });
+    return n;
+  }
+  function setBan(classId, sid, on) {
+    const { klass, save, toast } = B();
+    const k = klass(classId); const s = k && k.students.find(x => x.id === sid);
+    if (!s) return;
+    if (on) {
+      s.grBan = true; delete s.grPromise;
+      const n = benchInPlan(classId, sid);
+      toast(`${s.name} sitter inte i grupprum tills vidare.${n ? ` Flyttad till klassrummet i ${n} kommande ${n === 1 ? 'tillfälle' : 'tillfällen'}.` : ''}`);
+    } else {
+      delete s.grBan;
+      toast(`${s.name} kan lottas till grupprum igen från nästa lottning. Planen som redan finns ändras inte.`);
+    }
+    save();
+  }
+  // Grupper med en elev som inte får sitta i grupprum: eleven stannar i klassrummet, gruppen går
+  function benchBanned(k, groups) {
+    const ban = new Set(k.students.filter(s => s.grBan).map(s => s.id));
+    if (!ban.size) return groups;
+    const out = [];
+    groups.forEach(g => {
+      if (g.loc === MAIN) { out.push(g); return; }
+      const keep = g.studentIds.filter(id => !ban.has(id)), out2 = g.studentIds.filter(id => ban.has(id));
+      if (keep.length) out.push({ ...g, studentIds: keep });
+      if (out2.length) out.push({ name: g.name, studentIds: out2, loc: MAIN });
+    });
+    return out;
+  }
+
+  // ---------- Flytta elever mellan grupper i en plan som redan finns ----------
+  function openMoveDialog(k) {
+    const { esc, save, toast, render } = B();
+    const { plan } = ordered(k.id);
+    if (!plan.length) { toast('Det finns ingen plan att ändra.'); return; }
+    const names = [...new Set(plan.flatMap(h => h.groups.map(g => g.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sv'));
+    const groupOf = sid => { for (const h of plan) { const g = h.groups.find(x => x.studentIds.includes(sid)); if (g && g.name) return g.name; } return ''; };
+    const dateTxt = (h, i) => (h.date ? longDay(h.date) : `Tillfälle ${i + 1}`);
+    const st = { sid: null, to: '', from: plan[0].id, log: [] };
+    const m = $('#modal');
+    const draw = () => {
+      const students = k.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+      const cur = st.sid ? groupOf(st.sid) : '';
+      m.innerHTML = `<form method="dialog" class="modal reg-dialog">
+        <h3>Flytta elever mellan grupper – ${esc(k.name)}</h3>
+        <p class="small muted">Planen ligger kvar: grupperna har samma rum och datum som förut. Bara de elever du flyttar byter grupp, i de kommande tillfällena.</p>
+        <b class="small">1. Välj elev</b>
+        <div class="chips reg-chips">${students.map(s => { const g = groupOf(s.id); return `<button type="button" class="chip ${st.sid === s.id ? 'on' : ''}" data-mv-student="${s.id}">${esc(s.name)}${g ? ` <small>(${esc(g)})</small>` : ''}</button>`; }).join('')}</div>
+        ${st.sid ? `<b class="small">2. Till vilken grupp?</b> <span class="small muted">Nu: ${esc(cur || 'ingen grupp')}</span>
+        <div class="chips">${names.filter(n => n !== cur).map(n => `<button type="button" class="chip ${st.to === n ? 'on' : ''}" data-mv-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+        <label class="field">Från och med <select data-mv-from>${plan.map((h, i) => `<option value="${h.id}" ${st.from === h.id ? 'selected' : ''}>${esc(dateTxt(h, i))}</option>`).join('')}</select></label>
+        <button type="button" class="btn primary" data-mv-do ${st.to ? '' : 'disabled'}>Flytta</button>` : ''}
+        ${st.log.length ? `<div class="mv-log small"><b>Flyttade:</b><ul>${st.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+        <div class="row between"><span></span><button class="btn" value="cancel">Klar</button></div>
+      </form>`;
+    };
+    m.onchange = e => { if (e.target.matches('[data-mv-from]')) st.from = e.target.value; };
+    m.onclick = e => {
+      const t = e.target;
+      const sb = t.closest('[data-mv-student]'); if (sb) { st.sid = sb.dataset.mvStudent; st.to = ''; draw(); return; }
+      const tb = t.closest('[data-mv-to]'); if (tb) { st.to = tb.dataset.mvTo; draw(); return; }
+      if (t.closest('[data-mv-do]')) {
+        const start = plan.findIndex(h => h.id === st.from);
+        const s = k.students.find(x => x.id === st.sid);
+        let n = 0;
+        plan.slice(Math.max(0, start)).forEach(h => {
+          h.groups.forEach(g => { g.studentIds = g.studentIds.filter(x => x !== st.sid); });
+          let g = h.groups.find(x => x.name === st.to && !(s.grBan && x.loc !== MAIN));
+          if (!g) { const ref = h.groups.find(x => x.name === st.to); g = { name: st.to, studentIds: [], loc: ref && !s.grBan ? ref.loc : MAIN }; h.groups.push(g); }
+          g.studentIds.push(st.sid);
+          h.groups = h.groups.filter(x => x.studentIds.length);
+          n++;
+        });
+        // Samma ändring i grupperna som används vid nästa lottning
+        const c = B().S.gr.cur;
+        if (c && c.classId === k.id) { (c.groups || []).forEach(g => { g.studentIds = g.studentIds.filter(x => x !== st.sid); }); const cg = (c.groups || []).find(g => g.name === st.to); if (cg) cg.studentIds.push(st.sid); changed(c); }
+        st.log.push(`${s.name} → ${st.to} (${n} ${n === 1 ? 'tillfälle' : 'tillfällen'})`);
+        save(); toast(`${s.name} är flyttad till ${st.to}.`);
+        st.sid = null; st.to = ''; draw(); return;
+      }
+    };
+    m.onclose = () => { m.onclick = null; m.onchange = null; render(); };
+    draw();
+    if (!m.open) m.showModal();
+  }
+
   // ---------- Rendering ----------
   function render(v) {
     const { S, esc, klass, room, roomGrid, ui } = B();
@@ -876,9 +976,10 @@ window.Grupprum = (() => {
         <div class="pool"><b class="small">Inte i någon grupp (${pool.length})</b>
           <div class="chips">${pool.map(s => `<button class="chip" data-gstudent="${s.id}">${esc(s.name)}</button>`).join('') || '<span class="muted small">Alla närvarande elever är i en grupp.</span>'}</div></div>
         <details class="add-box" data-gdetails="flags" ${openDetails.flags ? 'open' : ''}>
-          <summary>Frånvarande, vill stanna kvar och löften</summary>
+          <summary>Frånvarande, vill stanna kvar, inte i grupprum och löften${k.students.some(s => s.grBan) ? ` <span class="small">(⛔ ${k.students.filter(s => s.grBan).length})</span>` : ''}</summary>
           <div class="flag-block"><b class="small">Frånvarande idag</b><div class="chips">${k.students.map(s => `<button class="chip ${c.absent.includes(s.id) ? 'off' : ''}" data-gabsent="${s.id}">${esc(s.name)}</button>`).join('')}</div></div>
           <div class="flag-block"><b class="small">⌂ Stannar hellre i klassrummet</b> <span class="muted small">– lottas helst inte till grupprum och räknas inte in i rättvisan</span><div class="chips">${k.students.map(s => `<button class="chip ${s.grStay ? 'on' : ''}" data-gstay="${s.id}">${esc(s.name)}</button>`).join('')}</div></div>
+          ${(() => { const ev = window.Elevlogg && window.Elevlogg.grEvents ? window.Elevlogg.grEvents(k.id) : new Map(); return `<div class="flag-block"><b class="small">⛔ Inte i grupprum just nu</b> <span class="muted small">– stannar i klassrummet medan gruppen går; flyttas också ut ur kommande tillfällen. Siffran är antal negativa händelser i grupprum i elevloggen.</span><div class="chips">${k.students.map(s => { const o = ev.get(s.id); return `<button class="chip ${s.grBan ? 'on' : ''}" data-gban="${s.id}">${esc(s.name)}${o && o.neg ? ` <small class="bad-text" title="Senast ${esc(o.last)}">⚠${o.neg}</small>` : ''}</button>`; }).join('')}</div></div>`; })()}
           <div class="flag-block"><b class="small">★ Lovad grupprum nästa gång</b> <span class="muted small">– går före i lottningen; försvinner när eleven fått ett grupprum och tillfället sparats</span><div class="chips">${k.students.map(s => `<button class="chip ${s.grPromise ? 'on' : ''}" data-gpromise="${s.id}">${esc(s.name)}</button>`).join('')}</div></div>
         </details>
       </section>
@@ -943,6 +1044,7 @@ window.Grupprum = (() => {
         <div class="row between wrap"><h2 class="h">Grupprumsplan – ${esc(k.name)}</h2>
           <div class="row wrap gap no-print">
             <button class="btn" data-gaction="reg-past">+ Registrera tidigare tillfälle</button>
+            <button class="btn" data-gaction="move-student" ${plan.length ? '' : 'disabled'} title="Flytta enstaka elever till en annan grupp – planen ligger kvar">⇄ Flytta elev</button>
             <button class="btn" data-gaction="print-plan" ${plan.length || st.hist.length ? '' : 'disabled'}>🖨 Skriv ut planen</button>
             <button class="btn" data-gaction="copy-plan" ${plan.length || st.hist.length ? '' : 'disabled'}>📋 Kopiera planen</button>
           </div></div>
@@ -1050,6 +1152,7 @@ window.Grupprum = (() => {
       if (a === 'reg-past') { openEntryDialog(null); return true; }
       if (a === 'print-plan') { printPlan(k, !!openDetails.withDone); return true; }
       if (a === 'copy-plan') { copyPlan(k, !!openDetails.withDone); return true; }
+      if (a === 'move-student') { openMoveDialog(k); return true; }
       if (a === 'edit-room') { ui.roomId = c.roomId; ui.tab = 'klassrum'; render(); return true; }
       return true;
     }
@@ -1104,6 +1207,8 @@ window.Grupprum = (() => {
     }
     const sy = t.closest('[data-gstay]');
     if (sy) { const s = stu(sy.dataset.gstay); s.grStay = !s.grStay; if (s.grStay) delete s.grPromise; return done(); }
+    const bn = t.closest('[data-gban]');
+    if (bn) { const s = stu(bn.dataset.gban); setBan(c.classId, s.id, !s.grBan); return done(); }
     const pr = t.closest('[data-gpromise]');
     if (pr) { const s = stu(pr.dataset.gpromise); s.grPromise = !s.grPromise; if (s.grPromise) delete s.grStay; return done(); }
     const card = t.closest('[data-ggroup]');
@@ -1184,5 +1289,5 @@ window.Grupprum = (() => {
     return !!t.closest('[data-gdetails], #g-size, #g-rsize, #g-date, #g-note, #g-pn, #g-pstart, #g-pint');
   }
 
-  return { render, onClick, onChange };
+  return { render, onClick, onChange, setBan };
 })();

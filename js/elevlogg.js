@@ -64,6 +64,7 @@
     if (!Array.isArray(L.contexts)) { L.contexts = DEFAULT_CONTEXTS.map(label => ({ id: uid(), label })); L.ctxV = 2; }
     // Nya förval i senare versioner läggs till hos den som redan har listan
     if ((L.ctxV || 1) < 2) { ['Läxförhör', 'Prov'].forEach(label => { if (!L.contexts.some(c => c.label === label)) L.contexts.push({ id: uid(), label }); }); L.ctxV = 2; }
+    if (L.ctxV < 3) { if (!L.contexts.some(c => c.id === GR_CTX)) L.contexts.splice(3, 0, { id: GR_CTX, label: 'Arbete i grupprum' }); L.ctxV = 3; }
     if (!Array.isArray(L.ladder)) L.ladder = DEFAULT_LADDER.map(([type, count, days, suggestion]) => ({ id: uid(), type, count, days, suggestion }));
     if (!Array.isArray(L.actions)) {
       L.actions = [];
@@ -76,6 +77,28 @@
     return L;
   }
   // Vad hände precis innan / i vilken situation
+  // Sammanhanget "Arbete i grupprum" har ett fast id, så att grupprumsdelen kan hitta händelserna
+  const GR_CTX = 'ctx-grupprum';
+  const grCtxIds = () => cfg().contexts.filter(c => c.id === GR_CTX || /grupprum/i.test(c.label)).map(c => c.id);
+  const isGr = e => (e.context || []).some(id => grCtxIds().includes(id));
+  // Sitter eleven i ett grupprum enligt dagens tillfälle i grupprumsplanen?
+  function grToday(classId, sid, date) {
+    const { S } = B();
+    const hs = ((S.gr && S.gr.history) || []).filter(h => h.classId === classId && h.date === date);
+    for (const h of hs) for (const g of h.groups) if (g.loc && g.loc !== 'main' && g.studentIds.includes(sid)) return { entryId: h.id, loc: g.loc, locName: (h.locNames || {})[g.loc] || 'Grupprum', group: g.name || '' };
+    return null;
+  }
+  // För grupprumsdelen: händelser i grupprum per elev i en klass
+  function grEvents(classId) {
+    const out = new Map();
+    entries.filter(e => isEvent(e) && e.classId === classId && isGr(e)).forEach(e => {
+      const o = out.get(e.studentId) || { neg: 0, pos: 0, last: '' };
+      if (e.kind === 'neg') o.neg++; else if (e.kind === 'pos') o.pos++;
+      if (e.date > o.last) o.last = e.date;
+      out.set(e.studentId, o);
+    });
+    return out;
+  }
   const DEFAULT_CONTEXTS = ['Genomgång', 'Eget arbete', 'Grupparbete', 'Läxförhör', 'Prov', 'Lektionsstart', 'Övergång mellan moment', 'Slutet av lektionen',
     'Otydlig instruktion', 'Svår uppgift', 'Väntade på hjälp', 'Klar med uppgiften', 'Efter rast'];
   // Åtgärdsbank: i stunden (hantera), förebygga (innan det händer) och relation
@@ -218,7 +241,7 @@
     const { esc } = B();
     ensureClass();
     if (!loaded) { v.innerHTML = '<section class="card"><p class="muted">Läser in elevloggen …</p></section>'; return; }
-    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['avvisning', '🚪 Avvisningar'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
+    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['avvisning', '🚪 Avvisningar'], ['grupprum', '🏠 Grupprum'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
     const follow = entries.filter(e => e.followUp && !e.followDone).length;
     const nLadder = ladderAll().length;
     v.innerHTML = `<div class="wrap elog">
@@ -231,7 +254,7 @@
       <div id="elog-body"></div>
     </div>`;
     const body = $('#elog-body', v);
-    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, avvisning: renderDismiss, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
+    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, avvisning: renderDismiss, grupprum: renderGr, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
     fillObsidian(v);
   }
 
@@ -261,7 +284,7 @@
       <div class="ee-what">
         <div><span class="ee-kind">${e.kind === 'pos' ? '＋' : '－'}</span> ${ctx.hideName && !involved ? '' : `<b>${esc(nm(e.studentId))}</b> – `}${esc(labelOf(e))}${involved ? ' <span class="tag inv-tag">inblandad</span>' : ''}</div>
         ${(e.others || []).length ? `<div class="small">med ${e.others.map(id => esc(nm(id))).join(', ')}</div>` : ''}
-        ${(e.context || []).length ? `<div class="small muted">Situation: ${e.context.map(ctxLabel).map(esc).join(', ')}</div>` : ''}
+        ${(e.context || []).length ? `<div class="small muted">Situation: ${e.context.map(ctxLabel).map(esc).join(', ')}${e.gr && isGr(e) ? ` – ${esc(e.gr.locName)}${e.gr.group ? ', ' + esc(e.gr.group) : ''}` : ''}</div>` : ''}
         ${e.response ? `<div class="small resp ${e.response}">${esc(RESP_LABEL[e.response])}</div>` : ''}
         ${isDis(e) ? `<div class="small dis-line">🚪 <b>Avvisad</b> – ${esc(disText(e))}${(e.dismiss.informed || []).length ? ` · informerat: ${e.dismiss.informed.map(v2 => lblOf(DIS_INF, v2).toLowerCase()).join(', ')}` : ''}</div>` : ''}
         ${e.action ? `<div class="small"><span class="muted">Åtgärd:</span> ${esc(e.action)}</div>` : ''}
@@ -791,6 +814,9 @@
     };
     let showAll = false, adding = false, addingCtx = false;
     if (!d.context) d.context = [];
+    // Sitter eleven i grupprum idag? Då föreslås sammanhanget direkt
+    const grNow = old ? null : grToday(k.id, sid, d.date);
+    if (grNow) { d.context.push(GR_CTX); d.gr = grNow; }
     const m = $('#modal');
     const prevActions = [...new Set(entries.map(e => e.action).filter(Boolean))].slice(-40);
     let draw = () => {
@@ -807,6 +833,7 @@
           <div class="chips">${near.map(id => `<button type="button" class="chip ${d.others.includes(id) ? 'on' : ''} ${nb.close.includes(id) ? 'nb' : ''}" data-fother="${id}">${esc(nm(id))}</button>`).join('')}
             ${showAll ? others.map(x => `<button type="button" class="chip ${d.others.includes(x.id) ? 'on' : ''}" data-fother="${x.id}">${esc(x.name)}</button>`).join('') : `<button type="button" class="chip ghostchip" data-fshowall>Alla i klassen …</button>`}</div></div>
         <div class="fsec"><b class="small">${d.kind === 'neg' ? 'Vad hände precis innan / i vilken situation?' : 'I vilken situation?'}</b> <span class="small muted">(valfritt – hjälper dig se varför)</span>
+          ${d.gr && isGr(d) ? `<p class="small gr-hint">🚪 Enligt grupprumsplanen sitter ${esc(info.s.name)} i <b>${esc(d.gr.locName)}</b>${d.gr.group ? ` (${esc(d.gr.group)})` : ''} idag – <i>Arbete i grupprum</i> är förvalt.</p>` : ''}
           <div class="chips">${L.contexts.filter(c => !c.hidden).map(c => `<button type="button" class="chip ${(d.context || []).includes(c.id) ? 'on' : ''}" data-fctx="${c.id}">${esc(c.label)}</button>`).join('')}
             ${addingCtx ? `<span class="newbeh"><input id="f-newctx" placeholder="Annan situation"><button type="button" class="btn small-btn primary" data-fnewctx>Lägg till</button></span>` : '<button type="button" class="chip ghostchip" data-faddctx>+ Annat</button>'}</div></div>
         ${d.kind === 'neg' ? `<div class="fsec"><b class="small">Tillsägelse</b><div class="seg sm respseg">${RESPONSES.map(([v2, l]) => `<button type="button" class="${d.response === v2 ? 'on' : ''}" data-fresp="${v2}">${l}</button>`).join('')}</div></div>` : ''}
@@ -1127,6 +1154,36 @@
     </section>${detail}`;
   }
 
+  // ---------- Händelser i grupprum ----------
+  function renderGr(body) {
+    const { S, esc } = B();
+    const idx = studentIndex();
+    const from = periodStart();
+    const inClass = e => !st.disClass || st.disClass === 'all' || e.classId === st.disClass;
+    const list = entries.filter(e => isEvent(e) && isGr(e) && e.date >= from && inClass(e)).sort((a, b) => b.ts.localeCompare(a.ts));
+    const nm = id => (idx.get(id) ? idx.get(id).s : null);
+    const clsName = id => ((B().klass(id) || {}).name || '?');
+    const per = new Map();
+    list.forEach(e => { const o = per.get(e.studentId) || { neg: 0, pos: 0, last: '', classId: e.classId, beh: new Map() }; if (e.kind === 'neg') { o.neg++; const l = labelOf(e); o.beh.set(l, (o.beh.get(l) || 0) + 1); } else o.pos++; if (e.date > o.last) o.last = e.date; per.set(e.studentId, o); });
+    const rows = [...per.entries()].sort((a, b) => b[1].neg - a[1].neg || b[1].last.localeCompare(a[1].last));
+    body.innerHTML = `<section class="card">
+      <h2 class="h">🏠 Händelser i grupprum</h2>
+      <p class="small muted">Allt som är antecknat med sammanhanget <i>Arbete i grupprum</i>. Sitter eleven i grupprum enligt dagens tillfälle i grupprumsplanen är sammanhanget förvalt när du antecknar. I grupprumsdelen kan du markera <b>⛔ Inte i grupprum just nu</b> för elever som har missbrukat sin tid där.</p>
+      <div class="row wrap gap">
+        <label class="field">Klass <select data-eldisclass><option value="all">Alla klasser</option>${S.classes.map(k => `<option value="${k.id}" ${st.disClass === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
+        <label class="field">Period <select data-elperiod>${PERIODS.map(([v2, l]) => `<option value="${v2}" ${st.period === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      </div>
+      <div class="el-stats">
+        <div class="el-stat neg"><b>${list.filter(e => e.kind === 'neg').length}</b><span>negativa i grupprum</span></div>
+        <div class="el-stat pos"><b>${list.filter(e => e.kind === 'pos').length}</b><span>positiva i grupprum</span></div>
+        <div class="el-stat"><b>${per.size}</b><span>elever</span></div>
+      </div>
+      ${rows.length ? `<table class="gr-ev"><thead><tr><th>Elev</th><th>Klass</th><th>Negativa</th><th>Positiva</th><th>Vad</th><th>Senast</th><th></th></tr></thead><tbody>${rows.map(([sid, o]) => { const s = nm(sid); return `<tr><td>${s ? esc(s.name) : '(borttagen)'}${s && s.grBan ? ' <span title="Inte i grupprum just nu">⛔</span>' : ''}</td><td>${esc(clsName(o.classId))}</td><td><b>${o.neg}</b></td><td>${o.pos}</td><td class="small">${esc([...o.beh.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => n > 1 ? `${l} (${n})` : l).join(', '))}</td><td class="small">${esc(o.last)}</td><td>${s ? `<button class="btn small-btn" data-elgrban="${sid}">${s.grBan ? 'Får sitta i grupprum igen' : '⛔ Inte i grupprum'}</button>` : ''}</td></tr>`; }).join('')}</tbody></table>
+      <h3 class="h3">Alla tillfällen (${list.length})</h3>
+      <div class="elog-list">${list.map(e => entryHTML(e, { idx, showClass: true })).join('')}</div>` : '<p class="muted">Inga händelser i grupprum under perioden.</p>'}
+    </section>`;
+  }
+
   // ---------- Avvisningar ----------
   function renderDismiss(body) {
     const { S, esc } = B();
@@ -1196,6 +1253,7 @@
     const cp = t.closest('[data-elcopyplan]');
     if (cp) { const ta = cp.closest('.plan-item').querySelector('textarea'); const txt = `${cp.dataset.label}: ${ta.value}`; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Planen är kopierad – klistra in den i Obsidian.'), () => toast('Kunde inte kopiera.')); return true; }
     const vb = t.closest('[data-elview]'); if (vb) { st.view = vb.dataset.elview; B().render(); return true; }
+    const gb = t.closest('[data-elgrban]'); if (gb) { const i2 = studentIndex().get(gb.dataset.elgrban); if (i2 && window.Grupprum && window.Grupprum.setBan) window.Grupprum.setBan(i2.k.id, i2.s.id, !i2.s.grBan); B().render(); return true; }
     const dg = t.closest('[data-eldisgo]'); if (dg) { const i2 = studentIndex().get(dg.dataset.eldisgo); st.view = 'avvisning'; st.disStud = dg.dataset.eldisgo; st.disClass = i2 ? i2.k.id : 'all'; B().render(); return true; }
     const dc = t.closest('[data-eldisclassgo]'); if (dc) { st.view = 'avvisning'; st.disClass = dc.dataset.eldisclassgo; st.disStud = ''; B().render(); return true; }
     if (t.closest('[data-elfollow]')) { st.view = 'klass'; st.onlyFollow = true; st.period = 'all'; B().render(); return true; }
@@ -1406,6 +1464,6 @@
       tx.oncomplete = res; tx.onerror = res;
     });
   }
-  window.Elevlogg = { openEntry, render, onClick, onChange, summary, openLesson, studentExport, replaceAll, view: () => st.view, setView: v => { st.view = v; }, _entries: () => entries };
+  window.Elevlogg = { grEvents, openEntry, render, onClick, onChange, summary, openLesson, studentExport, replaceAll, view: () => st.view, setView: v => { st.view = v; }, _entries: () => entries };
   if (window.indexedDB) load(); else { loaded = true; loadErr = new Error('Ingen IndexedDB'); }
 })();

@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.9.0';
+  const APP_VERSION = '3.10.0';
   const CHANGELOG = [
+    { v: '3.10.0', date: '2026-12-07', items: [
+      'Elevlogg: sammanhanget Arbete i grupprum, förvalt när eleven sitter i grupprum enligt dagens plan, och en ny flik 🏠 Grupprum med alla händelser i grupprum per elev.',
+      'Grupprum: ⛔ Inte i grupprum just nu – eleven stannar i klassrummet medan gruppen går, och flyttas ut ur kommande tillfällen.',
+      'Grupprum: ⇄ Flytta elev – flytta enstaka elever mellan grupper i en befintlig plan utan att lotta om.',
+      'Bedömning: feedbackstil 1 Enkel, 2 Mellan eller 3 Formaterad för 📋-knappen, med förhandsvisning. Alla tre skrivs till Obsidian.'
+    ] },
     { v: '3.9.0', date: '2026-12-07', items: [
       'Fokusområden: ett gemensamt bibliotek för bedömning och formativ feedback – Writing checklist, Paragraphs och nya Linking words (åk 7–8) med din genomgång inlagd.',
       'Välj flera fokusområden i samma uppgift. Delarna bedöms 0–2 och blir egenskaper, uppföljningslista och klasstabell.',

@@ -1019,3 +1019,11 @@ button.el-stat.dis-stat:hover { filter: brightness(.97); }
 .area-list .area-pick { min-width: 220px; }
 .area-new { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; }
 .area-sub { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; }
+
+/* v3.10.0 – feedbackstil, grupprum */
+.fbstyle-bar { margin-top: 10px; align-items: center; }
+.fb-prevbox { margin: 0 0 8px; }
+.gr-hint { background: #eef6f1; border-radius: 6px; padding: 6px 8px; }
+table.gr-ev { border-collapse: collapse; width: 100%; margin: 8px 0; }
+table.gr-ev th, table.gr-ev td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+.mv-log { background: #f4f7f5; border-radius: 6px; padding: 6px 10px; margin: 8px 0; }

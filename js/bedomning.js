@@ -902,6 +902,71 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
     } catch (e) { fail(); }
   }
   const fbText = it => [it.praise, it.feedback].filter(Boolean).join('\n\n');
+  // ---------- Feedbackstil: 3 = formaterad (som Claude skriver), 2 = mellan, 1 = enkel löptext ----------
+  // Samma innehåll – bara utseendet ändras, så att feedbacken inte sticker ut som AI-text.
+  const FB_STYLES = [[1, 'Enkel', 'Vanlig löptext utan rubriker, fetstil eller symboler'], [2, 'Mellan', 'Rader och numrering, men ingen fetstil eller kursiv'], [3, 'Formaterad', 'Som Claude skriver: rubriker, citat i kursiv och fetstil']];
+  const fbStyle = () => +(cfgB().fbStyle || 3);
+  const CODE_ONLY = new RegExp('^\\(?\\s*(' + CHECKLIST.map(c => c[0]).join('|') + ')\\b\\s*\\)?\\s*(?:[–—:-]\\s*(.*))?$');
+  function fbPlain(md, level) {
+    if (level >= 3) return md;
+    const strip = x => x.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '"$1"').replace(/""/g, '"').replace(/(\S)\s+→\s+/g, '$1 could be: ').replace(/[✓→★]\s*/g, '').replace(/\s{2,}/g, ' ').trim();
+    const areaNames = new Set(allAreaIds().map(id => (areaOf(id) || {}).name).filter(Boolean));
+    const out = [];
+    const lines = String(md || '').replace(/\r/g, '').split('\n');
+    let pendingHead = '';
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i].trim();
+      if (!raw) { out.push(''); continue; }
+      // Citat med felet i fetstil (Writing checklist) – följs av en rad med koden
+      const q = /^(\d+[.)]\s*)?\*(.+)\*\s*$/.exec(raw);
+      if (q && /\*\*[^*]+\*\*/.test(q[2])) {
+        const bold = (q[2].match(/\*\*([^*]+)\*\*/g) || []).map(x => x.slice(2, -2).trim());
+        const sent = q[2].replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*/g, '').trim();
+        let code = '', j = i + 1;
+        while (j < lines.length && !lines[j].trim()) j++;
+        const cm = j < lines.length ? CODE_ONLY.exec(lines[j].trim()) : null;
+        if (cm) { code = cm[1] + (cm[2] ? ': ' + strip(cm[2]) : ''); i = j; }
+        const look = bold.map(b => `"${b}"`).join(' and ');
+        out.push(level === 2 ? `${q[1] || '- '}"${sent}" – look at ${look}${code ? ` (${code})` : ''}` : `In "${sent}", look at ${look}${code ? ` (${code})` : ''}.`);
+        continue;
+      }
+      // Rubrik på egen rad, t.ex. **Topic sentence** ✓ eller **Linking words**
+      const h = /^\*\*([^*]+)\*\*\s*([✓→])?\s*$/.exec(raw);
+      if (h) {
+        if (level === 2) { out.push(`${h[1].replace(/:$/, '')}${h[2] === '✓' ? ' – good' : ''}:`); }
+        else if (!areaNames.has(h[1].trim())) pendingHead = h[1].replace(/:$/, '') + (h[2] === '✓' ? ' works well' : '');
+        continue;
+      }
+      let line = strip(raw);
+      if (level === 1) {
+        line = line.replace(/^[-•]\s+/, '').replace(/^\d+[.)]\s+/, '').replace(/\s·\s/g, '; ');
+        if (pendingHead) { line = `${pendingHead}: ${line}`; pendingHead = ''; }
+      }
+      out.push(line);
+    }
+    if (level === 1) {
+      // Rader i samma stycke blir löptext
+      const paras = [];
+      let curP = [];
+      out.forEach(l => { if (!l) { if (curP.length) paras.push(curP); curP = []; } else curP.push(l); });
+      if (curP.length) paras.push(curP);
+      return paras.map(p => p.map(l => (/[.!?:)"]$/.test(l) ? l : l + '.')).join(' ')).join('\n\n');
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  const fbVariant = (it, level) => fbPlain(fbText(it), level || fbStyle());
+  function fbSection(heading, it, dec) {
+    const md = fbText(it);
+    if (!md) return [];
+    const chosen = fbStyle();
+    return [heading, '*Tre versioner med samma innehåll – välj den som passar. Kopiera i läsläget.*', '',
+      ...[3, 2, 1].flatMap(l => [`### ${l}. ${FB_STYLES[l - 1][1]}${l === chosen ? ' (vald i appen)' : ''}`, dec(fbPlain(md, l)), ''])];
+  }
+  function styleBar() {
+    const cur = fbStyle();
+    return `<div class="row wrap gap fbstyle-bar"><b class="small">Feedbackstil för 📋-knappen:</b><div class="seg sm">${FB_STYLES.map(([l, n, d]) => `<button type="button" class="${cur === l ? 'on' : ''}" data-bedstyle="${l}" title="${d}">${l} ${n}</button>`).join('')}</div><span class="small muted">${FB_STYLES[cur - 1][2]}. Alla tre skrivs till Obsidian.</span></div>`;
+  }
+  const fbPreview = it => { const l = fbStyle(); return l >= 3 ? mdHtml(fbText(it)) : `<div style="white-space:pre-wrap">${B().esc(fbVariant(it, l))}</div>`; };
   function readReply(t, text) {
     const r = parseReply(text, partsOf(t));
     const n = Object.keys(r.items).length;
@@ -939,7 +1004,7 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
     if (areaIdsOf(t).length) L.push(`fokus: [${areasOf(t).map(a => JSON.stringify(a.name)).join(', ')}]`);
     partProps(t, it).forEach(x => L.push(x));
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
-    if (it.feedback) L.push('## Feedback till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '', dec(it.feedback), '');
+    fbSection('## Feedback till eleven', it, dec).forEach(x => L.push(x));
     followUp(t, it).forEach(x => L.push(x));
     if (it.motivation) L.push('## Motivering', dec(it.motivation), '');
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
@@ -997,9 +1062,7 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
     if (hasCodes(t)) { L.push(`markeringar: ${ms.length}`); CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); }); }
     aiProps(it).forEach(x => L.push(x));
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
-    L.push('## Till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '');
-    if (it.praise) L.push(dec(it.praise), '');
-    L.push(dec(it.feedback || ''), '');
+    fbSection('## Till eleven', it, dec).forEach(x => L.push(x));
     followUp(t, it).forEach(x => L.push(x));
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
     aiSection(it, dec, false).forEach(x => L.push(x));
@@ -1162,7 +1225,7 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
     const items = t.reply.items;
     const rows = t.subs.filter(s => !s.skip && items[s.code]).sort((a, b) => a.code.localeCompare(b.code));
     st.revOpen = st.revOpen || {};
-    return `<p class="small muted" style="margin-top:12px">Granska och ändra om du vill.${isPar(t) ? ' Siffrorna: 0 = saknas, 1 = delvis, 2 = fungerar.' : ''} <b>📋 Kopiera</b> kopierar feedbacken med kursiv och fetstil, färdig att klistra in i elevens Google-dokument.</p>
+    return `${styleBar()}<p class="small muted" style="margin-top:12px">Granska och ändra om du vill.${isPar(t) ? ' Siffrorna: 0 = saknas, 1 = delvis, 2 = fungerar.' : ''} <b>📋 Kopiera</b> kopierar feedbacken med kursiv och fetstil, färdig att klistra in i elevens Google-dokument.</p>
       <div class="bed-rev">${rows.map(s => {
         const it = items[s.code], ms = marks(it.feedback), n = countCodes(ms), par = isPar(t), pp = it.parts || {};
         const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
@@ -1178,7 +1241,7 @@ ${aiTag(it)}
           <div class="bed-revbody">
             ${aiBox(t, s, it)}
             ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
-            <div class="bed-fbprev">${mdHtml(fbText(it))}</div>
+            <div class="bed-fbprev">${fbPreview(it)}</div>
             ${it.praise !== undefined ? `<label class="field">Positivt<textarea rows="2" data-bedr="${s.code}|praise">${esc(it.praise || '')}</textarea></label>` : ''}
             <label class="field">Feedback till eleven <span class="small muted">(*kursiv*, **fetstil**)</span><textarea rows="8" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
             <label class="field">Lärarkommentar<textarea rows="3" data-bedr="${s.code}|teacher">${esc(it.teacher || '')}</textarea></label>
@@ -1192,7 +1255,7 @@ ${aiTag(it)}
     const items = t.reply.items;
     const rows = t.subs.filter(s => !s.skip && items[s.code]).sort((a, b) => a.code.localeCompare(b.code));
     st.revOpen = st.revOpen || {};
-    return `<p class="small muted" style="margin-top:12px">Granska och ändra om du vill – ändringarna följer med när du skriver till Obsidian. Delpoängen: 0 = under E, 1 = E, 2 = C, 3 = A.</p>
+    return `${styleBar()}<p class="small muted" style="margin-top:12px">Granska och ändra om du vill – ändringarna följer med när du skriver till Obsidian. Delpoängen: 0 = under E, 1 = E, 2 = C, 3 = A.</p>
       <div class="bed-rev">${rows.map(s => {
         const it = items[s.code];
         const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
@@ -1208,6 +1271,7 @@ ${aiTag(it)}
             ${aiBox(t, s, it)}
             ${partsOf(t).length ? `<p class="small"><b>Fokusområden</b> <span class="muted">(0 = saknas, 1 = delvis, 2 = fungerar)</span> ${partInputs(t, s, it)}</p>` : ''}
             ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
+            <details class="fb-prevbox"><summary class="small">Förhandsvisa feedbacken i stil ${fbStyle()}</summary><div class="bed-fbprev">${fbPreview(it)}</div></details>
             <label class="field">Feedback till eleven<textarea rows="${areaIdsOf(t).length ? 10 : 5}" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
             <label class="field">Motivering<textarea rows="4" data-bedr="${s.code}|motivation">${esc(it.motivation || '')}</textarea></label>
             <label class="field">Lärarkommentar<textarea rows="3" data-bedr="${s.code}|teacher">${esc(it.teacher || '')}</textarea></label>
@@ -1465,8 +1529,9 @@ ${aiTag(it)}
     if (sb) { e.preventDefault(); keepOpen(); const h = sb.dataset.bedSent; if (sb.dataset.sens === '1') { if (t.anon.sentKeep[h]) delete t.anon.sentKeep[h]; else t.anon.sentKeep[h] = true; } else { if (t.anon.sentDrop[h]) delete t.anon.sentDrop[h]; else t.anon.sentDrop[h] = true; } persist(t); B().render(); return true; }
     const rm = tg.closest('[data-bed-rmsub]'); if (rm) { e.preventDefault(); t.subs = t.subs.filter(s => s.id !== rm.dataset.bedRmsub); cleanAll(t); persist(t); B().render(); return true; }
     const ua = tg.closest('[data-bed-unalways]'); if (ua) { delete cfgB().always[ua.dataset.bedUnalways]; B().save(); B().render(); return true; }
+    const sb2 = tg.closest('[data-bedstyle]'); if (sb2) { e.preventDefault(); cfgB().fbStyle = +sb2.dataset.bedstyle; B().save(); B().render(); return true; }
     const cf = tg.closest('[data-bed-copyfb]');
-    if (cf) { e.preventDefault(); const it = t.reply && t.reply.items[cf.dataset.bedCopyfb]; if (it && navigator.clipboard) copyRich(fbText(it), 'Feedbacken är kopierad – klistra in i elevens dokument.'); return true; }
+    if (cf) { e.preventDefault(); const it = t.reply && t.reply.items[cf.dataset.bedCopyfb]; if (it && navigator.clipboard) { const l = fbStyle(); if (l >= 3) copyRich(fbText(it), 'Feedbacken är kopierad (formaterad) – klistra in i elevens dokument.'); else navigator.clipboard.writeText(fbVariant(it, l)).then(() => B().toast(`Feedbacken är kopierad (stil ${l}: ${FB_STYLES[l - 1][1].toLowerCase()}).`), () => B().toast('Kunde inte kopiera.')); } return true; }
     if (tg.closest('summary') && tg.closest('details[data-bed-rev]') && !tg.closest('select,input,button')) { const dd = tg.closest('details[data-bed-rev]'); setTimeout(() => { st.revOpen = st.revOpen || {}; st.revOpen[dd.dataset.bedRev] = dd.open; }, 0); }
     const uw = tg.closest('[data-bed-unword]'); if (uw) { delete t.anon.replace[uw.dataset.bedUnword]; delete t.anon.keep[uw.dataset.bedUnword]; persist(t); B().render(); return true; }
     const sp = tg.closest('[data-bed-showpkg]'); if (sp) { const i = +sp.dataset.bedShowpkg; st.pkgOpen = st.pkgOpen === i ? false : i; B().render(); return true; }
