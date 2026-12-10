@@ -104,8 +104,96 @@ Useful sentence starters – Topic: One important thing is … / I think … / A
 Remember: one paragraph, one main idea. In the exercises the students always ended with a concluding sentence; in other texts a separate concluding sentence is not always needed.
 The students' own checklist: One clear main idea · Details or examples · A clear ending · All sentences stay on topic · Capital letters and full stops. Extra challenge: a second paragraph about a different aspect of the same topic, with a new topic sentence.`
   };
-  const isPar = t => isForm(t) && fbOf(t).area === 'paragraphs';
+  const isPar = t => partsOf(t).length > 0;
   const PAR_LBL = ['saknas', 'delvis', 'fungerar'];
+  // ---------- Fokusområden: ett gemensamt bibliotek för bedömning och formativ feedback ----------
+  // Inbyggda områden har Rikards genomgång inlagd. Egna områden skapas i appen (S.bed.areas).
+  const LINK_PARTS = [
+    ['lwuse', 'LW Use', 'Uses linking words to connect ideas', 'LW use'],
+    ['lwvar', 'LW Variety', 'Variety – not only and, but, because', 'LW variety'],
+    ['lwrange', 'LW Range', 'Range of types (contrast, examples, sequence, summary …)', 'LW range'],
+    ['lwmean', 'LW Meaning', 'The linking word matches the meaning', 'LW meaning'],
+    ['lwpunct', 'LW Punctuation', 'Punctuation with However, / Therefore,', 'LW punctuation']
+  ];
+  const LINK_THEORY = `Linking words connect ideas, sentences and paragraphs. They help the reader understand how your ideas fit together. Choose a word that matches your meaning:
++ Addition – add information: and, also, in addition (I like football. I also enjoy swimming.)
+↔ Contrast – show a difference: but, however, although (It was cold, but we went outside.)
+→ Reason / result – explain why or what happens as a result: because, so, therefore (I was hungry, so I made a sandwich.)
+1–2–3 Sequence – show the order of events: first, next, then, finally (First, we ate. Then, we played games.)
+★ Examples – make an idea clearer: for example, such as, for instance (I like sports such as tennis and football.)
+✓ Summary – sum up your main idea: to sum up, in conclusion (To sum up, exercise is good for us.)
+Quick rules: Use because to give a reason and so to show a result. Use a full stop before However or Therefore when joining two complete sentences (It was raining. However, we went out.). Choose linking words for their meaning – do not add them just to use more words.
+After the exercises the students were told to: (1) look at which linking words they have used in their own text and vary them by swapping some for synonyms (e.g. but → however); (2) use more linking words in general so that the text holds together.`;
+  const STYLE = {
+    paragraphs: `- Gå igenom delarna i ordning. Börja med det som **fungerar** (✓) och citera elevens egen mening i kursiv. Det som kan bli bättre markeras med →, med citat och vad som saknas eller spretar – men **skriv inte om elevens stycke åt hen**. Föreslå högst en *sentence starter* från genomgången.
+- Spretar en supporting sentence från ämnet: citera den och fråga om den hör till huvudidén.
+- Har texten flera stycken: säg om en ny huvudidé får ett nytt stycke. Är texten ett enda långt stycke: visa var en ny huvudidé börjar.`,
+    linking: `- Lista först vilka linking words eleven har använt, sorterade efter kategori (t.ex. *Addition: and, also · Contrast: but*). Säg vilka kategorier som saknas.
+- **Variera:** citera 1–2 ställen där samma linking word upprepas, med ordet i **fetstil**, och föreslå 2–3 synonymer ur samma kategori i guiden (t.ex. but → however, although). Påminn om punkt före *However* och *Therefore*.
+- **Fler linking words:** citera 1–2 ställen där två meningar skulle hänga ihop bättre, och säg vilken kategori som passar (t.ex. *a reason word* eller *an example word*) – men skriv inte om meningarna åt eleven.
+- Kontrollera reglerna: because (orsak) och so (följd), punkt före However./Therefore., och ord som inte passar betydelsen.`,
+    custom: `- Använd samma begrepp som i genomgången. Visa vad som fungerar (✓ med citat ur elevens text) och vad som kan bli bättre (→ med citat och ett konkret tips) – men skriv inte om elevens text åt hen.`
+  };
+  const BUILTIN = {
+    checklist: { name: 'Writing checklist', level: '', codes: true, parts: [], theory: '', desc: 'Grammatik och stavning med koderna V, CL, AP, SP, S, F, Prep, WO. Citat med felet i fetstil och koden under – eleven rättar själv.' },
+    paragraphs: { name: 'Paragraphs', level: 'Åk 7–8', parts: PARTS, theory: PAR_THEORY.y78, style: STYLE.paragraphs, source: 'genomgången Writing Strong Paragraphs', desc: 'Topic sentence, supporting sentences, on topic, concluding sentence, linking words, nytt stycke.' },
+    linking: { name: 'Linking words', level: 'Åk 7–8', parts: LINK_PARTS, theory: LINK_THEORY, style: STYLE.linking, source: 'guiden Linking Words (Quick guide)', desc: 'Vilka linking words som används, variation med synonymer, fler kategorier, rätt betydelse och skiljetecken.' }
+  };
+  const customAreas = () => { const c = cfgB(); if (!Array.isArray(c.areas)) c.areas = []; return c.areas; };
+  function areaOf(id) {
+    if (BUILTIN[id]) return Object.assign({ id, builtin: true }, BUILTIN[id]);
+    const c = customAreas().find(x => x.id === id);
+    if (!c) return null;
+    const short = (c.short || c.name.split(/\s+/)[0] || 'Fokus').slice(0, 16);
+    return {
+      id, custom: true, name: c.name, level: c.level || '', desc: (c.theory || '').slice(0, 120),
+      theory: [c.theory, c.todo ? 'Eleverna fick i uppgift att: ' + c.todo : ''].filter(Boolean).join('\n'),
+      parts: (c.parts || []).filter(Boolean).map((lab, i) => { const nm = `${short} ${lab.replace(/[;:=0-9]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30)}`; return [id + ':' + i, nm, lab, nm]; }),
+      style: STYLE.custom
+    };
+  }
+  const allAreaIds = () => [...Object.keys(BUILTIN), ...customAreas().map(c => c.id)];
+  // Valda områden för en uppgift. Äldre formativa uppgifter hade ett enda område i t.fb.area.
+  function areaIdsOf(t) {
+    if (!Array.isArray(t.areas)) t.areas = isForm(t) ? [fbOf(t).area || 'checklist'] : [];
+    return t.areas.filter(id => areaOf(id));
+  }
+  const areasOf = t => areaIdsOf(t).map(areaOf);
+  const hasCodes = t => areaIdsOf(t).includes('checklist');
+  const partsOf = t => areasOf(t).flatMap(a => a.parts.map(([key, short, label, prop]) => ({ key, short, label, prop, area: a.name })));
+  const reRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function parseStatus(stat, parts) {
+    const out = {};
+    parts.forEach(p => { const m = new RegExp('(?:^|[;,])\\s*' + reRx(p.short).replace(/ /g, '\\s*') + '\\s*[:=]?\\s*([0-2])\\b', 'i').exec(stat); if (m) out[p.key] = +m[1]; });
+    return out;
+  }
+  // Textblocket för ett område i paketet
+  function areaBlock(t, a) {
+    const f = fbOf(t);
+    if (a.codes) {
+      const codes = CHECKLIST.filter(c => f.codes[c[0]]);
+      return `### ${a.name}
+Koderna eleverna känner till${codes.length < CHECKLIST.length ? ' (använd bara dessa)' : ''}:
+${codes.map(c => `- **${c[0]}** – ${c[2]}`).join('\n')}
+- Välj ut **högst ${f.max} markeringar**: det som är vanligast i texten eller stör läsaren mest. Upprepas samma fel: markera det en eller två gånger och skriv *(more in your text)* efter koden.
+- Citera **hela meningen** (eller en tydlig del av en lång mening) **ordagrant som eleven skrev**, med stavfel, i kursiv, på en egen rad. Sätt det som ska rättas i **fetstil** inuti citatet: *My sister **like** horses.* Saknas ett ord: fetstila orden på var sida om luckan. Komma mellan två huvudsatser (S): fetstila kommat och orden närmast. Ordföljd (WO): fetstila orden i fel ordning.
+- Citatet måste gå att söka fram i elevens dokument. Välj hellre meningar utan [Name] eller [Place].
+- På raden under: **koden**${f.hints ? ', och efter ett tankstreck ett **kort tips** på enkel engelska (högst ca 8 ord) som pekar mot regeln – t.ex. *V – he/she/it* – men aldrig den rättade formen' : ' – inget mer'}. Bara fel som hör till koderna ovan.
+`;
+    }
+    return `### ${a.name}${a.level ? ` (${a.level})` : ''}
+**Genomgången eleverna har fått${a.source ? ` (${a.source})` : ''} – använd de här begreppen:**
+${a.theory || '(ingen genomgång inlagd – utgå från områdets namn)'}
+${a.parts.length ? `\n**Delar att bedöma** (0 = saknas eller fungerar inte, 1 = delvis, 2 = fungerar) – skrivs på raden *Status* med de korta namnen:\n${a.parts.map(p => `- **${p[1]}**: ${p[2]}`).join('\n')}\n` : ''}
+**Så ska feedbacken inom ${a.name} se ut:**
+${a.style || STYLE.custom}
+`;
+  }
+  const statusExample = t => partsOf(t).map((p, i) => `${p.short} ${[2, 1, 2, 0, 1][i % 5]}`).join('; ');
+  const feedbackExample = t => areasOf(t).map(a => a.codes
+    ? `**${a.name}**\n1. *I **dont** like books.*\nAP${fbOf(t).hints ? ' – short form of do not' : ''}`
+    : `**${a.name}**\n…`).join('\n\n');
+
   const isForm = t => t && t.mode === 'formativ';
   const fbOf = t => { t.fb = Object.assign(fbDefaults(), t.fb || {}); return t.fb; };
   function newTask(mode) {
@@ -432,7 +520,7 @@ The students' own checklist: One clear main idea · Details or examples · A cle
   function orderLines(t) {
     const o = t.order, L = [];
     if (o.grade) L.push('- **Betyg** F–A och **nivå** 1–10 (F nedre = 1 … A övre = 10), bedömt för årskursen och terminen ovan, med en kort motivering: varför inte högre, varför inte lägre.');
-    if (o.studentFb && o.studentFb !== 'ingen') {
+    if (o.studentFb && o.studentFb !== 'ingen' && !(o.areasOnly && areaIdsOf(t).length)) {
       const tp = TEMPLATES[o.studentFb] || TEMPLATES.kort;
       const ns = o.studentFb === 'egen' ? o.strengths : tp.strengths, ni = o.studentFb === 'egen' ? o.improve : tp.improve;
       let d = tp.byArea ? `för vart och ett av områdena ${AREAS.join(', ')}: ${ns} styrka och ${ni} att utveckla` : `${ns} styrkor och ${ni} ${ni === 1 ? 'sak' : 'saker'} att utveckla`;
@@ -522,6 +610,99 @@ Elevtext: (bara om något är oklart – t.ex. var eleven skrivit mellan frågor
 --- AI-misstanke ---   (bara vid delvis eller hela)
 …
 (=== KLASS === sist, om klassanalys är beställd)`;
+  // Paket för formativ feedback – ett eller flera fokusområden
+  function formPkgHead(t, i, n, qs) {
+    const f = fbOf(t), A = areasOf(t), parts = partsOf(t);
+    const pdf = t.subs.some(s => s.source === 'trelson' && !s.skip);
+    return `### UPPDRAG – formativ feedback: ${A.map(a => a.name).join(' + ')}${n > 1 ? ` (paket ${i + 1} av ${n})` : ''}
+Det här är **formativ feedback under pågående arbete – inget betyg**. Klassen har arbetat med fokusområdena nedan. Feedbacken ska visa vad eleven gör bra och vad hen kan göra bättre – med **samma begrepp och samma enkla språk som i genomgången**, så att det blir enhetligt och eleven känner igen det.
+
+**Årskurs:** ${stageText(t)}
+**Uppgift:** ${t.name || '–'}${t.textType ? `\n**Texttyp:** ${t.textType}` : ''}
+**Uppgiftsbeskrivning:**
+${t.instruction ? t.instruction.trim() : '(ingen angiven)'}
+${t.focus ? `\n**Extra fokus:** ${t.focus}\n` : ''}${qs.length ? `\n**Uppgiftens frågor/rubriker** (står kvar i elevernas dokument och är markerade som ⟦Q1⟧ osv. – det är inte elevens text):\n${qs.map(q => `${q.id}: ${q.text}`).join('\n')}\n` : ''}
+## Fokusområden
+${A.map(a => areaBlock(t, a)).join('\n')}
+**Gör så här för varje text:**
+- Skriv till eleven på **enkel engelska** ("you"), kort och personligt – inte AI-ton.
+- En del per fokusområde, med områdets namn i **fetstil** som rubrik, i den här ordningen: ${A.map(a => a.name).join(', ')}.
+- Avsluta med **Next step:** en eller två konkreta saker eleven ska göra när hen förbättrar texten.${f.praise ? '\n- Börja med **en kort positiv mening** om något i texten som fungerar.' : ''}
+${parts.length ? '- Skriv raden **Status** med delarna 0–2.\n' : ''}${f.teacher ? '- **Lärarkommentar** på svenska, 1–3 meningar: vilka mönster eleven har och vad hen behöver träna.\n' : ''}${f.klass ? '- **Klassanalys** efter sista paketet: vad klassen klarar och behöver öva mer på inom varje fokusområde, 2–5 anonymiserade exempel att visa på tavlan, och förslag på nästa lektionsfokus.\n' : ''}
+**Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). ${pdf ? '**Obs: några texter kommer från en PDF, och där kan radbrytningar och stycken vara rekonstruerade** – var försiktig med att kommentera styckeindelning i dem.' : 'Styckeindelningen kommer från elevernas egna dokument.'}${n > 1 && i < n - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
+
+${aiBlock(false)}
+**Svara exakt i det här formatet, ett block per text:**
+=== T01 ===
+${parts.length ? `Status: ${statusExample(t)}\n` : ''}${AI_FMT}${f.praise ? '\n--- Positivt ---\nYou …' : ''}
+--- Feedback ---
+${feedbackExample(t)}
+
+**Next step:** …${f.teacher ? '\n--- Lärarkommentar ---\n…' : ''}
+--- AI-misstanke ---   (bara vid delvis eller hela)
+${f.klass ? '(=== KLASS === sist)' : ''}
+
+### TEXTER
+`;
+  }
+  // Tillägg i det summativa paketet när fokusområden är valda
+  function sumAreaSection(t) {
+    const A = areasOf(t);
+    if (!A.length) return '';
+    return `\n## Fokusområden – det klassen har arbetat med
+Använd samma begrepp som i genomgången, både i motiveringen och i feedbacken till eleven.
+
+${A.map(a => areaBlock(t, a)).join('\n')}`;
+  }
+  function sumAreaOrder(t) {
+    const A = areasOf(t), o = t.order;
+    if (!A.length) return [];
+    const L = [];
+    if (partsOf(t).length) L.push('- **Status:** delarna i fokusområdena 0–2 (0 = saknas eller fungerar inte, 1 = delvis, 2 = fungerar) på raden *Status*.');
+    L.push(`- I **motiveringen**: avsluta med en kort beskrivning per fokusområde (${A.map(a => a.name).join(', ')}) av vilken nivå eleven visar där och varför – beskrivande, inte tips.`);
+    if (o.studentFb !== 'ingen') L.push(o.areasOnly
+      ? `- **Elevfeedbacken handlar bara om fokusområdena** (ersätter den allmänna feedbacken ovan): en del per område med områdets namn i **fetstil** som rubrik, enligt anvisningarna under varje område, och sist **Next step:** en eller två konkreta saker att göra.`
+      : `- **Efter den allmänna feedbacken**: en del per fokusområde med områdets namn i **fetstil** som rubrik, enligt anvisningarna under varje område – så att eleven alltid får något specifikt att förbättra.`);
+    return L;
+  }
+  // Välj fokusområden (samma i båda lägena) + skapa egna
+  function areaPicker(t) {
+    const { esc } = B();
+    const sel = areaIdsOf(t), f = fbOf(t), na = st.newArea;
+    const row = id => { const a = areaOf(id); return `<label class="check area-pick" title="${esc(a.desc || '')}"><input type="checkbox" data-bedarea="${id}" ${sel.includes(id) ? 'checked' : ''}> <b>${esc(a.name)}</b>${a.level ? ` <span class="small muted">${esc(a.level)}</span>` : ''}${a.custom ? ` <span class="tag">eget</span> <button type="button" class="linkbtn small" data-bed-areaedit="${id}">ändra</button> <button type="button" class="linkbtn small bad-text" data-bed-areadel="${id}">ta bort</button>` : ''}</label>`; };
+    return `<div class="area-box">
+        <h4>Fokusområden</h4>
+        <p class="small muted">Det ni har arbetat med. Claude får genomgången och använder samma begrepp, så att eleven känner igen det.${isForm(t) ? '' : ' Med betyg: nivån inom varje område beskrivs i motiveringen, och eleven får specifik feedback inom områdena.'}</p>
+        <div class="bed-order area-list">${allAreaIds().map(row).join('')}</div>
+        ${na ? `<div class="area-new">
+          <h4>${na.id ? 'Ändra fokusområde' : 'Nytt fokusområde'}</h4>
+          <div class="row gap wrap"><label class="field grow">Namn <input id="bed-na-name" value="${esc(na.name || '')}" placeholder="t.ex. Argumentation – för och emot"></label>
+            <label class="field">Nivå <input id="bed-na-level" value="${esc(na.level || '')}" placeholder="t.ex. Åk 8"></label>
+            <label class="field">Kortnamn <input id="bed-na-short" value="${esc(na.short || '')}" placeholder="t.ex. Arg" title="Används i egenskaperna i Obsidian, t.ex. Arg reasons"></label></div>
+          <label class="field">Genomgången – vad ni gick igenom, begrepp, exempel och regler <textarea id="bed-na-theory" rows="7" placeholder="Klistra in genomgången eller materialet …">${esc(na.theory || '')}</textarea></label>
+          <label class="field">Vad eleverna skulle göra eller tänka på (valfritt) <textarea id="bed-na-todo" rows="2">${esc(na.todo || '')}</textarea></label>
+          <label class="field">Delar att bedöma 0–2, en per rad (valfritt) <textarea id="bed-na-parts" rows="4" placeholder="t.ex.&#10;Clear opinion&#10;Reasons with examples&#10;Counterargument">${esc((na.parts || []).join('\n'))}</textarea></label>
+          <div class="row gap"><button type="button" class="btn primary" data-bed="areasave">Spara området</button><button type="button" class="btn ghost" data-bed="areacancel">Avbryt</button></div>
+        </div>` : '<button type="button" class="btn small-btn" data-bed="areanew">+ Nytt fokusområde</button>'}
+        ${sel.includes('checklist') ? `<div class="area-sub"><b class="small">Writing checklist</b>
+          <div class="bed-order bed-codes">${CHECKLIST.map(([c, name, desc]) => `<label class="check" title="${esc(desc)}"><input type="checkbox" data-bedfb="code:${c}" ${f.codes[c] ? 'checked' : ''}> <b>${c}</b> ${name}</label>`).join('')}</div>
+          <div class="row gap wrap"><label class="field">Högst antal markeringar per text <input type="number" class="numin" min="1" max="20" data-bedfb="max" value="${f.max}"></label>
+            <label class="check"><input type="checkbox" data-bedfb="hints" ${f.hints ? 'checked' : ''}> Kort tips efter koden</label></div></div>` : ''}
+        ${sel.includes('paragraphs') && t.subs.some(x => x.source === 'trelson' && !x.skip) ? '<p class="small warn-text">Några texter kommer från en Trelson-PDF. Där kan styckeindelningen vara gissad – läs hellre in Word-filer när Paragraphs är valt.</p>' : ''}
+      </div>`;
+  }
+  function saveArea() {
+    const $v = id => (document.getElementById(id) || {}).value || '';
+    const name = $v('bed-na-name').trim();
+    if (!name) { B().toast('Ge området ett namn.'); return false; }
+    const list = customAreas(), na = st.newArea || {};
+    const o = { id: na.id || 'c' + B().uid(), name, level: $v('bed-na-level').trim(), short: $v('bed-na-short').trim(), theory: $v('bed-na-theory').trim(), todo: $v('bed-na-todo').trim(), parts: $v('bed-na-parts').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8) };
+    const i = list.findIndex(x => x.id === o.id);
+    if (i >= 0) list[i] = o; else list.push(o);
+    B().save();
+    st.newArea = null;
+    return o.id;
+  }
   function formHead(t, i, n, qs) {
     const f = fbOf(t);
     const codes = CHECKLIST.filter(c => f.codes[c[0]]);
@@ -621,7 +802,7 @@ ${f.klass ? '(=== KLASS === sist)' : ''}
     const usedQ = new Set();
     const bodies = chunks.map(ch => ch.map(s => { const a = anonSub(t, s, roster); (a.text.match(/⟦Q\d+⟧/g) || []).forEach(x => usedQ.add(x.slice(1, -1))); return `=== ${s.code} === (ca ${s.studentWords || 0} ord elevtext${priorOf(t, s.sid)})\n${a.text}`; }).join('\n\n'));
     const qs = t.questions.filter(q => usedQ.has(q.id));
-    if (isForm(t)) return chunks.map((ch, i) => (isPar(t) ? parHead : formHead)(t, i, chunks.length, qs) + bodies[i]);
+    if (isForm(t)) return chunks.map((ch, i) => formPkgHead(t, i, chunks.length, qs) + bodies[i]);
     return chunks.map((ch, i) => {
       const head = `### UPPDRAG – bedömning av elevtexter${chunks.length > 1 ? ` (paket ${i + 1} av ${chunks.length})` : ''}
 Bedöm texterna enligt Skolverkets principer för engelska (skriftlig produktion och interaktion), som vi har kommit fram till i analysen av åk 6 och åk 9:
@@ -635,13 +816,13 @@ Bedöm texterna enligt Skolverkets principer för engelska (skriftlig produktion
 ${t.instruction ? t.instruction.trim() : '(ingen angiven – utgå från texterna)'}
 ${t.focus ? `\n**Fokus i undervisningen:** ${t.focus}\n` : ''}${qs.length ? `\n**Uppgiftens frågor/rubriker** (står kvar i elevernas dokument och är markerade som ⟦Q1⟧ osv. – det är inte elevens text):\n${qs.map(q => `${q.id}: ${q.text}`).join('\n')}\n` : ''}
 **Beställning:**
-${orderLines(t)}
-
+${[orderLines(t), ...sumAreaOrder(t)].join('\n')}
+${sumAreaSection(t)}
 **Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). Radbrytningar och stycken kan vara rekonstruerade från PDF – var försiktig med att bedöma styckeindelning.${chunks.length > 1 && i < chunks.length - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
 
 ${aiBlock(true)}
 **Svara exakt i det här formatet, ett block per text:**
-${FORMAT}
+${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) + '\nOmråden:') : FORMAT}
 
 ### TEXTER
 `;
@@ -651,7 +832,7 @@ ${FORMAT}
 
   // ---------- Omgång 2: Claudes svar ----------
   const V = () => (window.Obsidian && window.Obsidian.vault) || null;
-  function parseReply(text) {
+  function parseReply(text, statusParts) {
     const items = {}; let klass = '';
     const parts = String(text || '').replace(/\r/g, '').split(/^===\s*(T\d{1,3}|KLASS)\b[^\n]*$/mi);
     for (let i = 1; i < parts.length; i += 2) {
@@ -674,7 +855,7 @@ ${FORMAT}
           it.ai.alt = (g || l) ? { grade: g ? g[1].toUpperCase() : '', level: l ? +l[1] : null, skill: k2 ? +k2[1] : null } : { none: true, text: u };
         }
       }
-      if (stat) { it.parts = {}; PARTS.forEach(([key, short]) => { const m = new RegExp('\\b' + short.replace(' ', '\\s*') + '\\s*[:=]?\\s*([0-2])', 'i').exec(stat); if (m) it.parts[key] = +m[1]; }); }
+      if (stat) it.parts = parseStatus(stat, statusParts || PARTS.map(([key, short, label, prop]) => ({ key, short, label, prop })));
       PROFILE.forEach(([key, , label]) => { const m = new RegExp(label.replace(/\s*&\s*/, '\\s*&\\s*') + '\\s*[:=]?\\s*(\\d)', 'i').exec(omr); if (m) it.areas[key] = +m[1]; });
       for (let j = 1; j < sec.length; j += 2) {
         const name = sec[j].toLowerCase(), txt = (sec[j + 1] || '').trim();
@@ -722,7 +903,7 @@ ${FORMAT}
   }
   const fbText = it => [it.praise, it.feedback].filter(Boolean).join('\n\n');
   function readReply(t, text) {
-    const r = parseReply(text);
+    const r = parseReply(text, partsOf(t));
     const n = Object.keys(r.items).length;
     if (!n && !r.klass) return 0;
     t.reply = t.reply || { items: {}, klass: '' };
@@ -755,8 +936,11 @@ ${FORMAT}
     if (it.conf) L.push(`säkerhet: ${yq(it.conf)}`);
     aiProps(it).forEach(x => L.push(x));
     PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) L.push(`${prop}: ${it.areas[key]}`); });
+    if (areaIdsOf(t).length) L.push(`fokus: [${areasOf(t).map(a => JSON.stringify(a.name)).join(', ')}]`);
+    partProps(t, it).forEach(x => L.push(x));
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
-    if (it.feedback) L.push('## Feedback till eleven', dec(it.feedback), '');
+    if (it.feedback) L.push('## Feedback till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '', dec(it.feedback), '');
+    followUp(t, it).forEach(x => L.push(x));
     if (it.motivation) L.push('## Motivering', dec(it.motivation), '');
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
     aiSection(it, dec, true).forEach(x => L.push(x));
@@ -783,6 +967,22 @@ ${FORMAT}
     L.push(`- **Beslut:** ${AI_DEC.find(x => x[0] === aiDec(it))[1]}${summ ? ' – ändra i appen och skriv igen om du kommer fram till något annat.' : ''}`, '');
     return L;
   }
+  function partProps(t, it) {
+    const pp = it.parts || {};
+    return partsOf(t).filter(p => pp[p.key] != null).map(p => `${p.prop}: ${pp[p.key]}`);
+  }
+  function followUp(t, it) {
+    const pp = it.parts || {}, L = [];
+    partsOf(t).filter(p => pp[p.key] != null && pp[p.key] < 2).forEach(p => L.push(`- [ ] **${p.label}** (${p.area}: ${PAR_LBL[pp[p.key]]})`));
+    if (hasCodes(t)) marks(it.feedback).forEach(m => L.push(`- [ ] **${m.code}** – ${m.bold || m.quote.replace(/\*/g, '')}`));
+    return L.length ? ['## Uppföljning', '*Bocka av när eleven har förbättrat.*', ...L, ''] : [];
+  }
+  function partsTable(t, rows, items) {
+    const P = partsOf(t);
+    if (!P.length) return [];
+    return ['## Fokusområden i klassen', `*${rows.length} texter. Antal elever per nivå.*`, '', '| Område | Del | Fungerar | Delvis | Saknas |', '|---|---|---|---|---|',
+      ...P.map(p => { const c = [0, 0, 0]; rows.forEach(s => { const v2 = ((items[s.code] || {}).parts || {})[p.key]; if (v2 != null) c[v2]++; }); return `| ${p.area} | ${p.label} | ${c[2]} | ${c[1]} | ${c[0]} |`; }), ''];
+  }
   const WC = code => 'WC ' + code;   // egenskapen med antal markeringar per kod
   function feedbackMd(t, s, it, full, link) {
     const k = klassOf(t), dec = decoder(t);
@@ -792,15 +992,15 @@ ${FORMAT}
     if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
     const par = isPar(t), pp = it.parts || {};
     L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
-    if (par) { L.push('feedback: Paragraphs'); PARTS.forEach(([key, , , prop]) => { if (pp[key] != null) L.push(`${prop}: ${pp[key]}`); }); }
-    else { L.push('feedback: Writing checklist', `markeringar: ${ms.length}`); CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); }); }
+    L.push(`feedback: [${areasOf(t).map(a => JSON.stringify(a.name)).join(', ')}]`);
+    partProps(t, it).forEach(x => L.push(x));
+    if (hasCodes(t)) { L.push(`markeringar: ${ms.length}`); CHECKLIST.forEach(([c]) => { if (n[c]) L.push(`${WC(c)}: ${n[c]}`); }); }
     aiProps(it).forEach(x => L.push(x));
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
     L.push('## Till eleven', '*Kopiera i läsläget, så följer kursiv och fetstil med till Google Docs.*', '');
     if (it.praise) L.push(dec(it.praise), '');
     L.push(dec(it.feedback || ''), '');
-    if (par) { const todo = PARTS.filter(([key]) => pp[key] != null && pp[key] < 2); if (todo.length) L.push('## Uppföljning', '*Bocka av när eleven har förbättrat.*', ...todo.map(([key, , label]) => `- [ ] **${label}** (${PAR_LBL[pp[key]]})`), ''); }
-    else if (ms.length) L.push('## Uppföljning', '*Bocka av när eleven har rättat.*', ...ms.map(m => `- [ ] **${m.code}** – ${m.bold || m.quote.replace(/\*/g, '')}`), '');
+    followUp(t, it).forEach(x => L.push(x));
     if (it.teacher) L.push('## Lärarkommentar', dec(it.teacher), '');
     aiSection(it, dec, false).forEach(x => L.push(x));
     if (it.note) L.push(`*Om texten:* ${dec(it.note)}`, '');
@@ -833,13 +1033,10 @@ ${FORMAT}
       try {
         const k = klassOf(t);
         const sorted = CHECKLIST.map(c => c[0]).filter(c => tot[c]).sort((a, b) => tot[b] - tot[a]);
-        const parTable = () => ['## Delarna i klassen', `*${rows.length} texter. Antal elever per nivå.*`, '', '| Del | Fungerar | Delvis | Saknas |', '|---|---|---|---|',
-          ...PARTS.map(([key, , label]) => { const c = [0, 0, 0]; rows.forEach(s => { const v2 = (items[s.code].parts || {})[key]; if (v2 != null) c[v2]++; }); return `| ${label} | ${c[2]} | ${c[1]} | ${c[0]} |`; })];
-        const md = isPar(t) ? ['---', 'typ: klassanalys', 'feedback: Paragraphs', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---',
-          `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...parTable(), '', t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n') : ['---', 'typ: klassanalys', 'feedback: Writing checklist', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...sorted.map(c => `${WC(c)}: ${tot[c]}`), '---',
-          `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', '## Koder i klassen', `*${rows.length} texter.*`, '',
-          '| Kod | Antal | Elever |', '|---|---|---|',
-          ...sorted.map(c => { const who = rows.filter(s => marks(items[s.code].feedback).some(m => m.code === c)).length; return `| ${c} – ${CHECKLIST.find(x => x[0] === c)[1]} | ${tot[c]} | ${who} |`; }), '',
+        const codeTable = hasCodes(t) && sorted.length ? ['## Koder i klassen', `*${rows.length} texter.*`, '', '| Kod | Antal | Elever |', '|---|---|---|',
+          ...sorted.map(c => { const who = rows.filter(s => marks(items[s.code].feedback).some(m => m.code === c)).length; return `| ${c} – ${CHECKLIST.find(x => x[0] === c)[1]} | ${tot[c]} | ${who} |`; }), ''] : [];
+        const md = ['---', 'typ: klassanalys', `feedback: [${areasOf(t).map(a2 => JSON.stringify(a2.name)).join(', ')}]`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...sorted.map(c => `${WC(c)}: ${tot[c]}`), '---',
+          `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...partsTable(t, rows, items), ...codeTable,
           t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
         const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
         const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
@@ -850,7 +1047,7 @@ ${FORMAT}
       let tj = await v.readTypes();
       if (tj !== null) {
         const orig = tj;
-        ['markeringar', ...CHECKLIST.map(c => WC(c[0])), ...PARTS.map(p => p[3])].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
+        ['markeringar', ...CHECKLIST.map(c => WC(c[0])), ...partsOf(t).map(p => p.prop)].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
         if (tj !== orig) { await v.backupStudentFile(stamp, '.obsidian/types.json', orig); await v.writeTypes(tj); }
       }
     } catch (e) { /* typerna är inte nödvändiga */ }
@@ -901,10 +1098,10 @@ ${FORMAT}
         } else res.nolink.push(full);
       } catch (e) { res.failed.push(`${full}: ${e.message || e}`); }
     }
-    if (t.wKlass !== false && t.reply.klass) {
+    if (t.wKlass !== false && (t.reply.klass || partsOf(t).length)) {
       try {
         const k = klassOf(t);
-        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', decoder(t)(t.reply.klass), ''].join('\n');
+        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...(areaIdsOf(t).length ? [`fokus: [${areasOf(t).map(a2 => JSON.stringify(a2.name)).join(', ')}]`] : []), '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...partsTable(t, rows, items), t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
         const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
         const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
         await v.writeNew(p, md); res.klass = true;
@@ -914,7 +1111,7 @@ ${FORMAT}
       let tj = await v.readTypes();
       if (tj !== null) {
         const orig = tj;
-        [field, 'Text nivå', 'Färdighet åk 9', ...PROFILE.map(p => p[1])].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
+        [field, 'Text nivå', 'Färdighet åk 9', ...PROFILE.map(p => p[1]), ...partsOf(t).map(p => p.prop)].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
         if (tj !== orig) { await v.backupStudentFile(stamp, '.obsidian/types.json', orig); await v.writeTypes(tj); }
       }
     } catch (e) { /* typerna är inte nödvändiga */ }
@@ -938,6 +1135,11 @@ ${FORMAT}
       ${got.length ? reviewList(t) : ''}
     </section>
     ${got.length ? writeCard(t) : ''}`;
+  }
+  function partInputs(t, s, it) {
+    const { esc } = B();
+    const pp = it.parts || {};
+    return `<span class="rev-areas">${partsOf(t).map(p => `<label class="small" title="${esc(p.area + ' – ' + p.label)}: 0 = saknas, 1 = delvis, 2 = fungerar">${esc(p.short)} <input type="number" min="0" max="2" class="numin tiny par-${pp[p.key] ?? 'x'}" data-bedr="${s.code}|part:${p.key}" value="${pp[p.key] ?? ''}"></label>`).join('')}</span>`;
   }
   function aiTag(it) {
     const f = aiFlag(it);
@@ -966,10 +1168,10 @@ ${FORMAT}
         const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
         return `<details class="bed-revrow" data-bed-rev="${s.code}" ${st.revOpen[s.code] ? 'open' : ''}>
           <summary><span class="code">${s.code}</span><span class="rev-name">${who}</span>
-            ${par ? `<span class="rev-areas">${PARTS.map(([key, short, label]) => `<label class="small" title="${esc(label)}: 0 = saknas, 1 = delvis, 2 = fungerar">${short} <input type="number" min="0" max="2" class="numin tiny par-${pp[key] ?? 'x'}" data-bedr="${s.code}|part:${key}" value="${pp[key] ?? ''}"></label>`).join('')}</span>`
-              : `<span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
+            ${par ? partInputs(t, s, it) : ''}
+            ${hasCodes(t) ? `<span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
             <span class="rev-areas">${CHECKLIST.filter(c => n[c[0]]).map(c => `<span class="tag" title="${esc(c[1])}">${c[0]} ${n[c[0]]}</span>`).join('')}</span>
-            ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}`}
+            ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}` : ''}
 ${aiTag(it)}
             <button class="btn small-btn" data-bed-copyfb="${s.code}" title="Kopiera feedbacken med formatering">📋 Kopiera</button>
           </summary>
@@ -1004,8 +1206,9 @@ ${aiTag(it)}
           </summary>
           <div class="bed-revbody">
             ${aiBox(t, s, it)}
+            ${partsOf(t).length ? `<p class="small"><b>Fokusområden</b> <span class="muted">(0 = saknas, 1 = delvis, 2 = fungerar)</span> ${partInputs(t, s, it)}</p>` : ''}
             ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
-            <label class="field">Feedback till eleven<textarea rows="5" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
+            <label class="field">Feedback till eleven<textarea rows="${areaIdsOf(t).length ? 10 : 5}" data-bedr="${s.code}|feedback">${esc(it.feedback || '')}</textarea></label>
             <label class="field">Motivering<textarea rows="4" data-bedr="${s.code}|motivation">${esc(it.motivation || '')}</textarea></label>
             <label class="field">Lärarkommentar<textarea rows="3" data-bedr="${s.code}|teacher">${esc(it.teacher || '')}</textarea></label>
           </div></details>`;
@@ -1027,10 +1230,10 @@ ${aiTag(it)}
       ${form ? `<p class="small">För varje elev skrivs en <b>feedbackfil</b> i <code>${esc(folder)}/${esc(dir)}/</code> med:</p>
       <ul class="small">
         <li>feedbacken till eleven, färdig att kopiera till elevens dokument (kopiera i läsläget så följer formateringen med)</li>
-        <li>en <b>uppföljningslista</b> med kryssrutor, så att du kan bocka av när eleven har ${isPar(t) ? 'förbättrat' : 'rättat'}</li>
-        <li>${isPar(t) ? 'hur varje del fungerade (<i>Par topic</i>, <i>Par support</i> … 0–2)' : 'antalet markeringar per kod (<i>WC V</i>, <i>WC SP</i> …)'} som egenskaper, för Bases</li>
+        <li>en <b>uppföljningslista</b> med kryssrutor, så att du kan bocka av när eleven har förbättrat</li>
+        <li>${[isPar(t) ? 'hur varje del fungerade (0–2)' : '', hasCodes(t) ? 'antalet markeringar per kod (<i>WC V</i>, <i>WC SP</i> …)' : ''].filter(Boolean).join(' och ')} som egenskaper, för Bases</li>
         <li>lärarkommentaren, elevens text och en länk till eleven. <b>Elevfilen ändras inte.</b></li>
-        ${t.wKlass !== false ? `<li>en <b>klassanalys</b> med ${isPar(t) ? 'hur många som klarar varje del' : 'vilka koder som är vanligast i klassen'}</li>` : ''}
+        ${t.wKlass !== false ? `<li>en <b>klassanalys</b> med ${[isPar(t) ? 'hur många som klarar varje del' : '', hasCodes(t) ? 'vilka koder som är vanligast' : ''].filter(Boolean).join(' och ')}</li>` : ''}
       </ul>
       <div class="row gap wrap"><label class="field">Mapp i valvet <input data-bedset="folder" value="${esc(folder)}"></label></div>
       <div class="bed-order"><label class="check"><input type="checkbox" data-bedw="wKlass" ${t.wKlass !== false ? 'checked' : ''}> Klassanalys som egen fil</label></div>` : `<p class="small">För varje elev skrivs:</p>
@@ -1074,33 +1277,17 @@ ${aiTag(it)}
         </div>
         ${o.studentFb !== 'ingen' ? `<div class="bed-order"><label class="check"><input type="checkbox" data-bedo="quotes" ${o.quotes ? 'checked' : ''}> Citat ur elevens text</label><label class="check"><input type="checkbox" data-bedo="example" ${o.example ? 'checked' : ''}> Nästa steg med en omskriven mening</label></div>` : ''}
         ${tp.byArea ? `<p class="small muted">Områden: ${AREAS.join(' · ')}</p>` : ''}
+        ${areaPicker(t)}
+        ${areaIdsOf(t).length && o.studentFb !== 'ingen' ? `<div class="bed-order"><label class="check"><input type="checkbox" data-bedo="areasOnly" ${o.areasOnly ? 'checked' : ''}> Elevfeedbacken bara inom fokusområdena <span class="small muted">(betyget är bara till dig – eleven får formativ feedback)</span></label></div>` : ''}
 `;
   }
   function formOrder(t) {
-    const { esc } = B();
     const f = fbOf(t);
-    const pick = `<div class="row gap wrap">
-          <label class="field">Fokus <select data-bedfbs="area">${Object.entries(FOCUS).map(([k2, l]) => `<option value="${k2}" ${k2 === f.area ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          ${f.area === 'paragraphs' ? `<label class="field">Nivå <select data-bedfbs="level">${Object.entries(LEVELS).map(([k2, l]) => `<option value="${k2}" ${k2 === f.level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-        </div>`;
-    if (f.area === 'paragraphs') {
-      const pdf = t.subs.some(x => x.source === 'trelson' && !x.skip);
-      return `<h4>Formativ feedback</h4>${pick}
-        <p class="small muted">Claude går igenom styckets delar med samma begrepp som i genomgången <i>Writing Strong Paragraphs</i> – topic sentence, supporting sentences, att alla meningar håller sig till ämnet, concluding sentence, linking words och nytt stycke för ny huvudidé. Det som fungerar får ✓ och ett citat, det som kan bli bättre får → och ett tips, och sist kommer <i>Next step</i>. Claude skriver inte om elevens stycke.</p>
-        ${pdf ? '<p class="small warn-text">Några texter kommer från en Trelson-PDF. Där kan styckeindelningen vara gissad – läs hellre in Word-filer från Drive när fokus är stycken.</p>' : ''}
+    return `<h4>Formativ feedback (utan betyg)</h4>
+        <p class="small muted">Eleven får specifik feedback inom de valda fokusområdena, med samma begrepp som i genomgången, och sist <i>Next step</i>. Inget betyg.</p>
+        ${areaPicker(t)}
+        ${areaIdsOf(t).length ? '' : '<p class="warn-text small">Välj minst ett fokusområde.</p>'}
         <div class="bed-order">
-          <label class="check"><input type="checkbox" data-bedfb="teacher" ${f.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
-          <label class="check"><input type="checkbox" data-bedfb="klass" ${f.klass ? 'checked' : ''}> Klassanalys</label>
-        </div>`;
-    }
-    return `<h4>Formativ feedback</h4>${pick}
-        <p class="small muted">Claude citerar meningen i kursiv med felet i fetstil och skriver koden under${f.hints ? ', med ett kort tips som inte avslöjar svaret' : ''}. Eleven får själv rätta.</p>
-        <div class="bed-order bed-codes">${CHECKLIST.map(([c, name, desc]) => `<label class="check" title="${esc(desc)}"><input type="checkbox" data-bedfb="code:${c}" ${f.codes[c] ? 'checked' : ''}> <b>${c}</b> ${name}</label>`).join('')}</div>
-        <div class="row gap wrap">
-          <label class="field">Högst antal markeringar per text <input type="number" class="numin" min="1" max="20" data-bedfb="max" value="${f.max}"></label>
-        </div>
-        <div class="bed-order">
-          <label class="check"><input type="checkbox" data-bedfb="hints" ${f.hints ? 'checked' : ''}> Kort tips efter koden (t.ex. <i>V – he/she/it</i>)</label>
           <label class="check"><input type="checkbox" data-bedfb="praise" ${f.praise ? 'checked' : ''}> Börja med en positiv mening</label>
           <label class="check"><input type="checkbox" data-bedfb="teacher" ${f.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
           <label class="check"><input type="checkbox" data-bedfb="klass" ${f.klass ? 'checked' : ''}> Klassanalys</label>
@@ -1121,7 +1308,7 @@ ${aiTag(it)}
     v.innerHTML = `<div class="wrap bed">
       <div class="row between wrap"><button class="btn ghost" data-bed="back">← Alla uppgifter</button><button class="btn ghost small-btn" data-bed="delete">🗑 Ta bort uppgiften</button></div>
       <section class="card"><h2 class="h">${isForm(t) ? '🖊️' : '📝'} ${esc(t.name || 'Ny uppgift')}</h2>
-        <div class="row gap wrap"><label class="field">Typ <select data-bedmode><option value="" ${isForm(t) ? '' : 'selected'}>Bedömning med betyg (summativ)</option><option value="formativ" ${isForm(t) ? 'selected' : ''}>Formativ feedback (utan betyg)</option></select></label></div>
+        <div class="row gap wrap"><label class="field">Typ <select data-bedmode><option value="" ${isForm(t) ? '' : 'selected'}>Med betyg till mig (+ feedback till eleven)</option><option value="formativ" ${isForm(t) ? 'selected' : ''}>Utan betyg – bara formativ feedback</option></select></label></div>
         <h3 class="h3">1. Uppgift</h3>
         <div class="row gap wrap">
           <label class="field grow">Namn <input data-bedf="name" value="${esc(t.name)}" placeholder="t.ex. A letter to my teacher"></label>
@@ -1130,7 +1317,7 @@ ${aiTag(it)}
           <label class="field">Texttyp <input data-bedf="textType" value="${esc(t.textType)}" placeholder="t.ex. brev, berättelse, argumenterande"></label>
         </div>
         <label class="field">Uppgiftsbeskrivning <span class="small muted">– klistra in det eleverna fick. Följer med i paketet. Frågor som står i elevernas dokument känns då igen ännu bättre.</span><textarea data-bedf="instruction" rows="5">${esc(t.instruction)}</textarea></label>
-        <label class="field">Fokus i undervisningen <span class="small muted">(valfritt, t.ex. "linking words, paragraphs")</span><input data-bedf="focus" value="${esc(t.focus)}"></label>
+        <label class="field">Övrigt fokus <span class="small muted">(valfri fritext – för det som inte finns som fokusområde nedan)</span><input data-bedf="focus" value="${esc(t.focus)}"></label>
         ${isForm(t) ? formOrder(t) : sumOrder(t)}
       </section>
       <section class="card"><h3 class="h3">2. Texter <span class="muted small">(${t.subs.length})</span></h3>
@@ -1241,11 +1428,23 @@ ${aiTag(it)}
   function onClick(e) {
     const tg = e.target;
     const t = cur();
+    const ae = tg.closest('[data-bed-areaedit]');
+    if (ae) { e.preventDefault(); const c = customAreas().find(x => x.id === ae.dataset.bedAreaedit); if (c) { st.newArea = JSON.parse(JSON.stringify(c)); B().render(); } return true; }
+    const ad = tg.closest('[data-bed-areadel]');
+    if (ad) {
+      e.preventDefault();
+      const c = customAreas().find(x => x.id === ad.dataset.bedAreadel);
+      if (c && confirm(`Ta bort fokusområdet "${c.name}"? Uppgifter som redan använt det behåller sina svar.`)) { cfgB().areas = customAreas().filter(x => x.id !== c.id); B().save(); B().render(); }
+      return true;
+    }
     const a = tg.closest('[data-bed]');
     if (a) {
       const act = a.dataset.bed;
       if (act === 'new') { newTask(); B().render(); }
       if (act === 'newform') { newTask('formativ'); B().render(); }
+      if (act === 'areanew') { st.newArea = {}; B().render(); }
+      if (act === 'areacancel') { st.newArea = null; B().render(); }
+      if (act === 'areasave') { const t2 = cur(); const id = saveArea(); if (id && t2 && !areaIdsOf(t2).includes(id)) { t2.areas = [...areaIdsOf(t2), id]; persist(t2); } if (id) B().toast('Fokusområdet är sparat och kan väljas i alla uppgifter.'); B().render(); }
       if (act === 'back') { st.taskId = null; B().render(); }
       if (act === 'delete' && t && confirm(`Ta bort uppgiften "${t.name || 'Namnlös'}" med alla texter? Det går inte att ångra.`)) { removeTask(t); st.taskId = null; B().render(); }
       if (act === 'paste' && t) doPaste(t);
@@ -1349,6 +1548,11 @@ ${aiTag(it)}
     if (tg.matches('[data-bedw]')) { t[tg.dataset.bedw] = tg.checked; persist(t); B().render(); return true; }
     if (tg.matches('[data-bed-closed]')) { readOpenRev(); st.closedOk = tg.checked; B().render(); return true; }
     if (tg.matches('[data-bedmode]')) { t.mode = tg.value || undefined; if (isForm(t)) fbOf(t); persist(t); B().render(); return true; }
+    if (tg.matches('[data-bedarea]')) {
+      const id = tg.dataset.bedarea, cur = areaIdsOf(t);
+      t.areas = tg.checked ? [...cur.filter(x => x !== id), id].sort((a2, b2) => allAreaIds().indexOf(a2) - allAreaIds().indexOf(b2)) : cur.filter(x => x !== id);
+      persist(t); B().render(); return true;
+    }
     if (tg.matches('[data-bedfbs]')) { fbOf(t)[tg.dataset.bedfbs] = tg.value; persist(t); B().render(); return true; }
     if (tg.matches('[data-bedfb]')) {
       const f = fbOf(t), key = tg.dataset.bedfb;

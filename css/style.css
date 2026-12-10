@@ -1012,3 +1012,10 @@ input.par-0 { background: #fde8e4; } input.par-1 { background: #fdf3d8; } input.
 .dis-line { color: #9b2c1c; }
 button.el-stat.dis-stat { cursor: pointer; font: inherit; text-align: inherit; }
 button.el-stat.dis-stat:hover { filter: brightness(.97); }
+
+/* v3.9.0 – fokusområden */
+.area-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 12px 0; background: #fbfaf6; }
+.area-box h4 { margin: 0 0 4px; }
+.area-list .area-pick { min-width: 220px; }
+.area-new { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; }
+.area-sub { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; }

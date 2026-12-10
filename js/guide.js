@@ -712,6 +712,14 @@ Noah, k, med!: en kille</pre>
         ${fig('bed-skriv', 'Inställningar för skrivningen.')}
         ${tip('Precis som för resultaten: stäng Obsidian helt innan du skriver. Appen tar en kopia av varje fil den ändrar, och ändrar bara de fält som står ovan i elevfilerna. Elever som inte är kopplade till en elevfil får bara bedömningsfilen.', 'warn')}
         <p><b>Färdighet åk 9</b> är samma text placerad på åk 9-skalan, utan glidande skala. Ett C i åk 7 och ett C i åk 8 ser lika ut som betyg, men färdigheten visar om eleven faktiskt har blivit bättre.</p>
+        <h3 id="g-bed-fokus">Fokusområden</h3>
+        <p>Fokusområden är det ni har arbetat med i undervisningen. Varje område har din genomgång inlagd – begrepp, exempel och regler – så att Claude använder samma språk och eleven känner igen det. Inbyggda områden: <b>Writing checklist</b> (koderna V, CL, AP …), <b>Paragraphs</b> och <b>Linking words</b> (åk 7–8). Välj ett eller flera i steg 1.</p>
+        <ul>
+          <li><b>Med betyg till mig:</b> du får betyg, nivå och motivering som vanligt. Motiveringen beskriver också nivån inom varje fokusområde, och eleven får specifik feedback inom områdena efter den allmänna. Bocka i <i>Elevfeedbacken bara inom fokusområdena</i> om betyget bara är till dig och eleven bara ska få formativ feedback.</li>
+          <li><b>Utan betyg:</b> eleven får bara formativ feedback inom områdena.</li>
+          <li>Delarna i varje område bedöms 0–2 (saknas, delvis, fungerar). De går att ändra i granskningen, skrivs som egenskaper (<i>Par topic</i>, <i>LW variety</i> …) i Obsidian, hamnar i uppföljningslistan när de inte fungerar än och räknas i klassanalysen.</li>
+          <li><b>+ Nytt fokusområde:</b> klistra in genomgången eller materialet från något ni precis har gjort, vad eleverna skulle tänka på och – om du vill – vilka delar som ska bedömas. Området sparas och kan väljas i alla uppgifter. Kortnamnet används i egenskaperna i Obsidian.</li>
+        </ul>
         <h3 id="g-bed-ai">Misstänkt AI-text</h3>
         <p>Claude flaggar texter där något tyder på att hela eller delar av texten är skriven med AI, till exempel en nivå som inte stämmer med elevens tidigare texter eller ett plötsligt stilbyte. Som jämförelse följer elevens tidigare bedömda texter (bara nivåerna) och betygen i elevfilens fält <i>tidigare betyg</i> och <i>prognosbetyg</i> (bara bokstaven) med i paketet – inga namn. Fälten läses automatiskt om elevfilen är kopplad; finns de inte hoppas de över. Flaggade texter får en röd markering i steg 5 med citat och motivering. Vid <i>delvis</i> får du två bedömningar: om eleven har skrivit allt, och utan den misstänkta delen.</p>
         <ul>

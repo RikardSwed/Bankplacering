@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.8.0';
+  const APP_VERSION = '3.9.0';
   const CHANGELOG = [
+    { v: '3.9.0', date: '2026-12-07', items: [
+      'Fokusområden: ett gemensamt bibliotek för bedömning och formativ feedback – Writing checklist, Paragraphs och nya Linking words (åk 7–8) med din genomgång inlagd.',
+      'Välj flera fokusområden i samma uppgift. Delarna bedöms 0–2 och blir egenskaper, uppföljningslista och klasstabell.',
+      'Med betyg: motiveringen beskriver nivån inom varje område, och eleven får specifik feedback inom områdena – eller bara inom områdena, så att betyget är till dig och eleven får formativ feedback.',
+      'Egna fokusområden: klistra in genomgången för något ni precis har gjort, och välj det i alla uppgifter.'
+    ] },
     { v: '3.8.0', date: '2026-12-07', items: [
       'Elevlogg: en negativ händelse kan markeras som avvisning från lektionen – hur länge, vart, hur det gick (kan fyllas i senare) och vem som fått veta.',
       'Ny flik 🚪 Avvisningar med statistik per elev, klass, orsak, situation, resultat, längd, veckodag, tid på dagen och vecka.',
