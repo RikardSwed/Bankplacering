@@ -6,8 +6,11 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.13.1';
+  const APP_VERSION = '3.14.0';
   const CHANGELOG = [
+    { v: '3.14.0', date: '2026-12-11', items: [
+      'Bedömning: Hämta från tidigare uppgift fyller i namn, texttyp, uppgiftsbeskrivning, fokusområden och beställning. Skriver du namnet på en tidigare uppgift fylls resten i av sig självt. Allt går att ändra efteråt.'
+    ] },
     { v: '3.13.1', date: '2026-12-11', items: [
       'Väljer du eleven själv för en ny text och eleven redan har en bedömd text, tar den nya texten över den gamla kodens plats. Den gamla texten tas bort och svaret märks som gammalt.'
     ] },

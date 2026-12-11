@@ -736,6 +736,8 @@ Noah, k, med!: en kille</pre>
         </ul>
         <h3 id="g-bed-stil">Feedbackstil 1–3</h3>
         <p>Ovanför granskningen väljer du <b>feedbackstil</b> för 📋-knappen: <b>3 Formaterad</b> (som Claude skriver – rubriker, citat i kursiv och fel i fetstil), <b>2 Mellan</b> (rader och numrering men ingen fetstil eller kursiv) eller <b>1 Enkel</b> (vanlig löptext). Innehållet är detsamma – bara utseendet skiljer, så att feedbacken inte behöver se AI-gjord ut. Förhandsvisa stilen under varje elev. Alla tre versionerna skrivs till Obsidian, så att du kan välja där också.</p>
+        <h3 id="g-bed-tidigare">Samma uppgift i flera klasser</h3>
+        <p>När du skapar en ny uppgift kan du välja <b>Hämta från tidigare uppgift</b> bredvid namnet. Då fylls namn, texttyp, uppgiftsbeskrivning, övrigt fokus, fokusområden och beställning i, inklusive valet om ofärdiga texter. Du kan också börja skriva namnet och välja ett tidigare namn i listan, så hämtas resten om fälten är tomma. Välj sedan klass. Allt går att ändra för just den klassen, och den gamla uppgiften påverkas inte.</p>
         <h3 id="g-bed-ofardig">Ofärdiga texter – prognos</h3>
         <p>Med betyg kan du kryssa i <b>Texterna kan vara ofärdiga</b>. Då avgör Claude för varje text om den är färdig. Valet påverkar bara bedömningen till dig, inte feedbacken till eleven.</p>
         <ul>

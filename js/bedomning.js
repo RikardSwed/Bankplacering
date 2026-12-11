@@ -209,6 +209,33 @@ ${a.style || STYLE.custom}
     return t;
   }
 
+  // ---------- Hämta uppgiften från en tidigare uppgift (samma uppgift i en annan klass) ----------
+  const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
+  function prevTasks(t) {
+    const seen = new Set();
+    return tasks.filter(x => x !== t && (x.name || x.instruction))
+      .slice().sort((a, b) => (b.created || '').localeCompare(a.created || ''))
+      .filter(x => { const key = (x.name || '').trim().toLowerCase() + '|' + (x.instruction || '').trim() + '|' + (x.classId || ''); if (seen.has(key)) return false; seen.add(key); return true; });
+  }
+  function copyFrom(t, src) {
+    if (!src) return false;
+    t.name = src.name || t.name;
+    t.textType = src.textType || '';
+    t.instruction = src.instruction || '';
+    t.focus = src.focus || '';
+    t.areas = clone(areaIdsOf(src));
+    t.order = Object.assign(clone(t.order) || {}, clone(src.order) || {});
+    if (src.mode) t.mode = src.mode; else delete t.mode;
+    if (src.fb) t.fb = clone(src.fb); else if (t.mode === 'formativ') t.fb = fbDefaults();
+    if (src.fieldName) t.fieldName = src.fieldName;
+    if (src.perPackage) t.perPackage = src.perPackage;
+    t.copiedFrom = src.id;
+    if (t.subs.length) cleanAll(t);
+    persist(t);
+    return true;
+  }
+  const taskLabel = x => { const k = B().S.classes.find(c => c.id === x.classId); return `${x.name || 'Namnlös'}${k ? ' – ' + k.name : ''} (${(x.created || '').slice(0, 10)})`; };
+
   // ---------- Läsa in texter ----------
   const HEADER = /^(Uppgift|Lärare|Elev|Klient|Inlämningsdatum|Ord)\s*:/;
   const PAGE_NO = /^\d{1,3}(\s*\/\s*\d{1,3})?$/;
@@ -1446,7 +1473,9 @@ ${aiTag(it)}${it.stale ? '<span class="tag warn-tag" title="Texten har lästs in
         <div class="row gap wrap"><label class="field">Typ <select data-bedmode><option value="" ${isForm(t) ? '' : 'selected'}>Med betyg till mig (+ feedback till eleven)</option><option value="formativ" ${isForm(t) ? 'selected' : ''}>Utan betyg – bara formativ feedback</option></select></label></div>
         <h3 class="h3">1. Uppgift</h3>
         <div class="row gap wrap">
-          <label class="field grow">Namn <input data-bedf="name" value="${esc(t.name)}" placeholder="t.ex. A letter to my teacher"></label>
+          <label class="field grow">Namn <input data-bedf="name" value="${esc(t.name)}" placeholder="t.ex. A letter to my teacher" list="bed-prevnames"></label>
+          <datalist id="bed-prevnames">${[...new Set(prevTasks(t).map(x => x.name).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+          ${prevTasks(t).length ? `<label class="field">Hämta från tidigare uppgift <select data-bedcopyfrom title="Fyller i namn, texttyp, uppgiftsbeskrivning, fokusområden och beställning – allt går att ändra efteråt"><option value="">– välj –</option>${prevTasks(t).map(x => `<option value="${x.id}">${esc(taskLabel(x))}</option>`).join('')}</select></label>` : ''}
           <label class="field">Klass <select data-bedf="classId">${S.classes.map(x => `<option value="${x.id}" ${x.id === t.classId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
           <label class="field">Årskurs och termin <select data-bedf="stage">${STAGES.map(([v2, l]) => `<option value="${v2}" ${v2 === t.stage ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="field">Texttyp <input data-bedf="textType" value="${esc(t.textType)}" placeholder="t.ex. brev, berättelse, argumenterande"></label>
@@ -1666,8 +1695,18 @@ ${aiTag(it)}${it.stale ? '<span class="tag warn-tag" title="Texten har lästs in
     if (tg.matches('[data-bed-files]')) { onFiles(t, [...tg.files]); return true; }
     if (tg.matches('[data-bed-pastesid]')) { st.pasteSid = tg.value; return true; }
     if (tg.matches('[data-bedpkgnew]')) { t.pkgOnlyNew = tg.checked; persist(t); B().render(); return true; }
+    if (tg.matches('[data-bedcopyfrom]')) {
+      const src = tasks.find(x => x.id === tg.value);
+      if (copyFrom(t, src)) B().toast(`Hämtat från ${taskLabel(src)}. Ändra det som skiljer för den här klassen.`);
+      B().render(); return true;
+    }
     if (tg.matches('[data-bedf]')) {
       const f = tg.dataset.bedf;
+      // Namnet på en tidigare uppgift – fyll i resten om fälten är tomma
+      if (f === 'name' && !t.instruction && !t.textType) {
+        const src = prevTasks(t).find(x => (x.name || '').trim().toLowerCase() === tg.value.trim().toLowerCase());
+        if (src) { copyFrom(t, src); B().toast(`Uppgiftsbeskrivningen hämtades från ${taskLabel(src)}.`); B().render(); return true; }
+      }
       t[f] = f === 'perPackage' ? Math.max(1, +tg.value || 10) : tg.value;
       if (f === 'classId') { t.stage = guessStage(klassOf(t)); t.subs.forEach(s => { if (s.how !== 'vald') { delete s.sid; delete s.how; } }); matchSubs(t.subs.filter(s => !s.file), klassOf(t)); t.subs.filter(s => s.file).forEach(s => guessFromFile(s, klassOf(t))); }
       if (f === 'instruction') cleanAll(t);
