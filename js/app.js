@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.12.0';
+  const APP_VERSION = '3.13.0';
   const CHANGELOG = [
+    { v: '3.13.0', date: '2026-12-11', items: [
+      'Bedömning: en ny text från en elev som redan finns behåller sin kod, så att svaret aldrig hamnar hos fel elev. Ändrade texter märks ⚠ ny text, gammalt svar.',
+      'Nya texter får aldrig en kod som redan har ett svar.',
+      'Valet Bara texter som saknar svar eller har ändrats: paketet innehåller bara dem och beställer ingen ny klassanalys.'
+    ] },
     { v: '3.12.0', date: '2026-12-11', items: [
       'Bedömning med betyg: valet Texterna kan vara ofärdiga. Claude avgör färdig/ofärdig. Ofärdiga texter får prognos och språknivå, och elevfeedbacken påverkas inte.',
       'Prognosen skrivs i elevfilen som Text – prognos – uppgift. Ett gammalt Text – uppgift för samma text tas bort, och bara profilfälten sentences och words uppdateras.',

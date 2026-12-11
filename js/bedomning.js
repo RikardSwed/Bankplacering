@@ -420,7 +420,8 @@ ${a.style || STYLE.custom}
     subs.forEach(s => s.blocks.forEach(b => { if (b.type === 'q') { b.qid = idOf.get(b.q.key); delete b.q; } }));
   }
   function assignCodes(t) {
-    const used = new Set(t.subs.map(s => s.code).filter(Boolean));
+    // Koder som redan har ett svar får aldrig gå till en ny text – då skulle svaret hamna hos fel elev
+    const used = new Set([...t.subs.map(s => s.code).filter(Boolean), ...Object.keys((t.reply && t.reply.items) || {})]);
     let n = 1;
     t.subs.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'sv')).forEach(s => {
       if (s.code) return;
@@ -434,8 +435,16 @@ ${a.style || STYLE.custom}
     subs.forEach(s => { s.batch = s.batch || batch; s.id = s.id || B().uid(); s.rawLines = s.lines || String(s.raw || '').replace(/\r/g, '').split('\n'); delete s.lines; s.raw = s.raw || s.rawLines.join('\n'); });
     const named = subs.filter(s => !s.file); matchSubs(named, k);
     subs.filter(s => s.file).forEach(s => guessFromFile(s, k));
-    // Samma elev igen → ersätt den gamla texten
-    subs.forEach(s => { if (s.sid) t.subs = t.subs.filter(o => o.sid !== s.sid); });
+    // Samma elev igen → ersätt den gamla texten, men behåll koden (svaret hör till koden) och id:t (anonymiseringsvalen)
+    subs.forEach(s => {
+      if (!s.sid) return;
+      const old = t.subs.find(o => o.sid === s.sid);
+      if (!old) return;
+      s.code = old.code; s.id = old.id;
+      const it = t.reply && t.reply.items && t.reply.items[old.code];
+      if (it && String(old.raw || '').trim() !== String(s.raw || '').trim()) it.stale = true;
+      t.subs = t.subs.filter(o => o.sid !== s.sid);
+    });
     t.subs.push(...subs);
     cleanAll(t); assignCodes(t); persist(t);
   }
@@ -810,16 +819,23 @@ ${f.klass ? '(=== KLASS === sist)' : ''}
 ### TEXTER
 `;
   }
+  // Texter som behöver ett (nytt) svar: inget svar ännu, eller texten har ändrats efter svaret
+  const needsReply = (t, s) => { const it = t.reply && t.reply.items && t.reply.items[s.code]; return !it || !!it.stale; };
+  const subOn = t => !!(t.pkgOnlyNew && t.reply && t.subs.some(s => !s.skip && !needsReply(t, s)));
   function packages(t) {
     const roster = nameIndex(t);
-    const subs = t.subs.filter(s => s.sid !== 'skip' && !s.skip).slice().sort((a, b) => a.code.localeCompare(b.code));
+    const sub = subOn(t);
+    const subs = t.subs.filter(s => s.sid !== 'skip' && !s.skip && (!sub || needsReply(t, s))).slice().sort((a, b) => a.code.localeCompare(b.code));
+    // Kompletterande paket: ingen ny klassanalys (den gamla gäller hela klassen)
+    const ht = sub ? Object.assign({}, t, { order: Object.assign({}, t.order, { klass: false }), fb: t.fb ? Object.assign({}, t.fb, { klass: false }) : t.fb }) : t;
+    const SUBNOTE = sub ? '\n**Kompletterande texter:** resten av klassen är redan bedömd. Bedöm bara texterna nedan och skriv ingen klassanalys.\n' : '';
     const per = Math.max(1, t.perPackage || 10);
     const chunks = []; for (let i = 0; i < subs.length; i += per) chunks.push(subs.slice(i, i + per));
     const pos = POS[t.stage];
     const usedQ = new Set();
     const bodies = chunks.map(ch => ch.map(s => { const a = anonSub(t, s, roster); (a.text.match(/⟦Q\d+⟧/g) || []).forEach(x => usedQ.add(x.slice(1, -1))); return `=== ${s.code} === (ca ${s.studentWords || 0} ord elevtext${priorOf(t, s.sid)})\n${a.text}`; }).join('\n\n'));
     const qs = t.questions.filter(q => usedQ.has(q.id));
-    if (isForm(t)) return chunks.map((ch, i) => formPkgHead(t, i, chunks.length, qs) + bodies[i]);
+    if (isForm(t)) return chunks.map((ch, i) => formPkgHead(ht, i, chunks.length, qs).replace('\n### TEXTER', SUBNOTE + '\n### TEXTER') + bodies[i]);
     return chunks.map((ch, i) => {
       const head = `### UPPDRAG – bedömning av elevtexter${chunks.length > 1 ? ` (paket ${i + 1} av ${chunks.length})` : ''}
 Bedöm texterna enligt Skolverkets principer för engelska (skriftlig produktion och interaktion), som vi har kommit fram till i analysen av åk 6 och åk 9:
@@ -833,7 +849,7 @@ Bedöm texterna enligt Skolverkets principer för engelska (skriftlig produktion
 ${t.instruction ? t.instruction.trim() : '(ingen angiven – utgå från texterna)'}
 ${t.focus ? `\n**Fokus i undervisningen:** ${t.focus}\n` : ''}${qs.length ? `\n**Uppgiftens frågor/rubriker** (står kvar i elevernas dokument och är markerade som ⟦Q1⟧ osv. – det är inte elevens text):\n${qs.map(q => `${q.id}: ${q.text}`).join('\n')}\n` : ''}
 **Beställning:**
-${[orderLines(t), ...sumAreaOrder(t)].join('\n')}
+${[orderLines(ht), ...sumAreaOrder(t)].join('\n')}${SUBNOTE}
 ${sumAreaSection(t)}
 **Om texterna:** namn är ersatta med [Name], och läraren kan ha ersatt eller tagit bort annat ([Place], [removed by teacher]). Radbrytningar och stycken kan vara rekonstruerade från PDF – var försiktig med att bedöma styckeindelning.${chunks.length > 1 && i < chunks.length - 1 ? ' Fler paket kommer – vänta med klassanalysen till sista paketet.' : ''}
 
@@ -1243,6 +1259,7 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
       ${got.length ? `<p class="small">Svar finns för <b>${got.length}</b> av ${codes.length} texter${t.reply.klass ? ' och klassanalysen' : ''}.${codes.length > got.length ? ` <span class="warn-text">Saknas: ${codes.filter(c => !items[c]).join(', ')}</span>` : ''}${extra.length ? ` <span class="warn-text">Okända koder i svaret: ${extra.join(', ')}</span>` : ''}</p>` : '<p class="small muted">Kopiera hela svaret från Claude – från <code>=== T01 ===</code> till slutet – och klistra in här. Har du flera paket klistrar du in svaren efter varandra.</p>'}
       ${open ? `<textarea class="res-paste" data-bed-reply rows="6" placeholder="Klistra in Claudes svar här …"></textarea><div class="row gap"><button class="btn primary" data-bed="reply">Läs in svaret</button>${got.length ? '<button class="btn ghost" data-bed="replyclose">Avbryt</button>' : ''}</div>` : `<button class="btn ghost small-btn" data-bed="replyopen">Klistra in mer (fler paket eller ett nytt svar)</button>`}
       ${(() => { const fl = got.filter(c => aiFlag(items[c])); return fl.length ? `<p class="small ai-box">⚠ <b>${fl.length} ${fl.length === 1 ? 'text är flaggad' : 'texter är flaggade'}</b> för misstänkt AI: ${fl.join(', ')}. Öppna dem nedan och välj vad som ska gälla – förvalt är att eleven har skrivit texten.</p>` : ''; })()}
+      ${(() => { const sl = got.filter(c => items[c].stale); return sl.length ? `<p class="small warn-text">⚠ <b>${sl.length} ${sl.length === 1 ? 'text har' : 'texter har'} lästs in på nytt</b> efter svaret: ${sl.join(', ')}. Svaret gäller den gamla texten – skicka ett nytt paket (kryssa i <i>Bara texter som saknar svar …</i> under 4).</p>` : ''; })()}
       ${(() => { const pr = got.filter(c => isProg(t, items[c])); return pr.length ? `<p class="small prog-box">📈 <b>${pr.length} ${pr.length === 1 ? 'text är bedömd' : 'texter är bedömda'} som ofärdiga</b> och får en prognos: ${pr.join(', ')}. Ändra under <i>Färdig/Ofärdig</i> om du inte håller med.</p>` : (unfOn(t) && got.length && !got.some(c => items[c].done) ? '<p class="small warn-text">Svaret saknar raden <i>Färdig:</i> – var paketet kopierat innan du valde ofärdiga texter? Alla räknas som färdiga.</p>' : ''); })()}
       ${got.length ? reviewList(t) : ''}
     </section>
@@ -1284,7 +1301,7 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
             ${hasCodes(t) ? `<span class="small">${ms.length} ${ms.length === 1 ? 'markering' : 'markeringar'}</span>
             <span class="rev-areas">${CHECKLIST.filter(c => n[c[0]]).map(c => `<span class="tag" title="${esc(c[1])}">${c[0]} ${n[c[0]]}</span>`).join('')}</span>
             ${it.feedback && !ms.length ? '<span class="tag warn-tag">inga koder hittades</span>' : ''}` : ''}
-${aiTag(it)}
+${aiTag(it)}${it.stale ? '<span class="tag warn-tag" title="Texten har lästs in på nytt efter svaret – skicka ett nytt paket">⚠ ny text, gammalt svar</span>' : ''}
             <button class="btn small-btn" data-bed-copyfb="${s.code}" title="Kopiera feedbacken med formatering">📋 Kopiera</button>
           </summary>
           <div class="bed-revbody">
@@ -1314,7 +1331,7 @@ ${aiTag(it)}
             <select data-bedr="${s.code}|grade" title="${isProg(t, it) ? 'Prognos' : 'Betyg'}">${GRADES.map(g => `<option ${g === it.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
             <label class="small">nivå <input type="number" min="1" max="10" class="numin" data-bedr="${s.code}|level" value="${it.level ?? ''}"></label>
             <span class="rev-areas">${PROFILE.map(([key, , label]) => `<label class="small" title="${label}">${label.split(' ')[0]} <input type="number" min="0" max="3" class="numin tiny" data-bedr="${s.code}|area:${key}" value="${it.areas && it.areas[key] != null ? it.areas[key] : ''}"></label>`).join('')}</span>
-            ${it.conf ? `<span class="tag ${it.conf.startsWith('låg') ? 'warn-tag' : ''}">${esc(it.conf)}</span>` : ''}${aiTag(it)}
+            ${it.conf ? `<span class="tag ${it.conf.startsWith('låg') ? 'warn-tag' : ''}">${esc(it.conf)}</span>` : ''}${aiTag(it)}${it.stale ? '<span class="tag warn-tag" title="Texten har lästs in på nytt efter svaret – skicka ett nytt paket">⚠ ny text, gammalt svar</span>' : ''}
             <button class="btn small-btn ghost" data-bed-copyfb="${s.code}" title="Kopiera feedbacken till eleven">📋 Feedback</button>
           </summary>
           <div class="bed-revbody">
@@ -1516,13 +1533,16 @@ ${aiTag(it)}
     const ready = t.subs.filter(s => !s.skip);
     const missing = ready.filter(s => !s.sid).length;
     const pk = packages(t);
+    const hasReply = !!(t.reply && ready.some(s => !needsReply(t, s)));
+    const nNew = ready.filter(s => needsReply(t, s)).length;
     loadGrades(t).then(changed => { if (changed) B().render(); });
     const withG = ready.filter(s => gradesOf(s.sid).length).length;
     return `<section class="card"><h3 class="h3">4. Paket till Claude</h3>
       <p class="small muted">${withG ? `Betyg från elevfilerna (<i>tidigare betyg</i>, <i>prognosbetyg</i>) följer med för ${withG} av ${ready.length} elever – bara bokstaven, som jämförelse.` : `Finns fälten <i>tidigare betyg</i> eller <i>prognosbetyg</i> i elevfilerna följer betyget med som jämförelse (bara bokstaven).`} Elevens tidigare bedömda texter följer också med (bara nivåerna).</p>
       ${missing ? `<p class="warn-text small">${missing} ${missing === 1 ? 'text saknar' : 'texter saknar'} elev. De följer ändå med i paketet, men svaret kan inte kopplas till någon elev förrän du har valt.</p>` : ''}
       <div class="row gap wrap"><label class="field">Texter per paket <input type="number" class="numin" min="1" max="40" data-bedf="perPackage" value="${t.perPackage || 10}"></label>
-        <span class="small muted">${ready.length} texter → ${pk.length} ${pk.length === 1 ? 'paket' : 'paket'}. Klistra in paketen i samma chatt, i ordning.</span></div>
+        <span class="small muted">${subOn(t) ? nNew : ready.length} texter → ${pk.length} ${pk.length === 1 ? 'paket' : 'paket'}. Klistra in paketen i samma chatt, i ordning.</span></div>
+      ${hasReply ? `<div class="bed-order"><label class="check"><input type="checkbox" data-bedpkgnew ${t.pkgOnlyNew ? 'checked' : ''}> Bara texter som saknar svar eller har ändrats efter svaret <b>(${nNew} st)</b> <span class="small muted">– de andra behåller sina svar, och ingen ny klassanalys beställs</span></label></div>${t.pkgOnlyNew && !nNew ? '<p class="small muted">Alla texter har svar – inget att skicka.</p>' : ''}` : ''}
       <div class="bed-pkgs">${pk.map((p, i) => `<div class="bed-pkg"><div class="row between wrap"><b>Paket ${i + 1}${pk.length > 1 ? ` av ${pk.length}` : ''}</b> <span class="small muted">${p.length.toLocaleString('sv-SE')} tecken</span>
         <span class="row gap"><button class="btn small-btn" data-bed-showpkg="${i}">${st.pkgOpen === i ? 'Dölj' : 'Visa'}</button><button class="btn primary small-btn" data-bed-copy="${i}">📋 Kopiera</button>${t.sent && t.sent[i] ? '<span class="tag">kopierat</span>' : ''}</span></div>
         ${st.pkgOpen === i ? `<textarea class="res-paste" rows="16" readonly>${esc(p)}</textarea>` : ''}</div>`).join('')}</div>
@@ -1645,6 +1665,7 @@ ${aiTag(it)}
     if (!t) return false;
     if (tg.matches('[data-bed-files]')) { onFiles(t, [...tg.files]); return true; }
     if (tg.matches('[data-bed-pastesid]')) { st.pasteSid = tg.value; return true; }
+    if (tg.matches('[data-bedpkgnew]')) { t.pkgOnlyNew = tg.checked; persist(t); B().render(); return true; }
     if (tg.matches('[data-bedf]')) {
       const f = tg.dataset.bedf;
       t[f] = f === 'perPackage' ? Math.max(1, +tg.value || 10) : tg.value;
