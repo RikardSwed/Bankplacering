@@ -755,7 +755,7 @@ Noah, k, med!: en kille</pre>
           <li>Känns texten inte igen automatiskt kan du välja eleven själv i listan. Har eleven redan en bedömd text tar den nya texten över den gamla textens kod på samma sätt, och den gamla texten tas bort.</li>
           <li>Kryssa i <b>Bara texter som saknar svar eller har ändrats efter svaret</b> under 4. Då innehåller paketet bara de texterna, och ingen ny klassanalys beställs.</li>
           <li>Klistra in svaret under <b>Klistra in mer</b>. Svaren läggs till, eller ersätter svaret för samma kod. Övriga elevers svar och klassanalysen ligger kvar.</li>
-          <li>Skriv till Obsidian som vanligt. Allt skrivs om med kopior först. Elever som inte fick ett nytt svar får samma innehåll som förut.</li>
+          <li>Skriv till Obsidian som vanligt. Bara det som har ändrats skrivs om, och kopior sparas först. Filer med samma innehåll som förra gången lämnas orörda, så det du har bockat av eller ändrat i Obsidian ligger kvar, och datumet ändras inte.</li>
         </ul>
         <h3 id="g-bed-ai">Misstänkt AI-text</h3>
         <p>Claude flaggar texter där något tyder på att hela eller delar av texten är skriven med AI, till exempel en nivå som inte stämmer med elevens tidigare texter eller ett plötsligt stilbyte. Som jämförelse följer elevens tidigare bedömda texter (bara nivåerna) och betygen i elevfilens fält <i>tidigare betyg</i> och <i>prognosbetyg</i> (bara bokstaven) med i paketet – inga namn. Fälten läses automatiskt om elevfilen är kopplad; finns de inte hoppas de över. Flaggade texter får en röd markering i steg 5 med citat och motivering. Vid <i>delvis</i> får du två bedömningar: om eleven har skrivit allt, och utan den misstänkta delen.</p>

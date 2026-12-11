@@ -6,8 +6,11 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.14.0';
+  const APP_VERSION = '3.15.0';
   const CHANGELOG = [
+    { v: '3.15.0', date: '2026-12-11', items: [
+      'Skriv till Obsidian: bara bedömnings-, feedback- och klassanalysfiler vars innehåll har ändrats skrivs om. Elevfilerna skrivs och kopieras bara när ett fält faktiskt ändras. Det du har ändrat i Obsidian, till exempel ikryssad uppföljning, och datumet ligger kvar.'
+    ] },
     { v: '3.14.0', date: '2026-12-11', items: [
       'Bedömning: Hämta från tidigare uppgift fyller i namn, texttyp, uppgiftsbeskrivning, fokusområden och beställning. Skriver du namnet på en tidigare uppgift fylls resten i av sig självt. Allt går att ändra efteråt.'
     ] },

@@ -1145,6 +1145,18 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
     L.push('## Elevens text', studentTextMd(s), '');
     return L.join('\n');
   }
+  // Skriv bara om innehållet har ändrats sedan appen skrev filen sist (datumraden räknas inte).
+  // Då ligger dina ändringar i Obsidian (t.ex. ikryssad uppföljning) kvar när du lägger till en sen elev.
+  const noDate = md => String(md || '').replace(/\r/g, '').replace(/^datum:.*$/m, '');
+  async function writeIfChanged(v, path, md, stamp, res, holder) {
+    const h = hash(noDate(md));
+    const old = await v.readIfExists(path);
+    if (old !== null && (holder.wHash === h || (!holder.wHash && noDate(old).trim() === noDate(md).trim()))) { holder.wHash = h; res.same = (res.same || 0) + 1; return false; }
+    if (old !== null) res.backup = await v.backupStudentFile(stamp, path, old);
+    await v.writeNew(path, md);
+    holder.wHash = h; res.files++;
+    return true;
+  }
   async function writeForm(t) {
     const v = V(), R = window.Resultat;
     const items = t.reply.items || {};
@@ -1159,10 +1171,7 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
       const it = items[s.code], link = v.linkOf(s.sid), full = nameOfSid(s.sid);
       const path = `${folder}/${dir}/${safeName(full)} – ${sub}.md`;
       try {
-        const old = await v.readIfExists(path);
-        if (old !== null) res.backup = await v.backupStudentFile(stamp, path, old);
-        await v.writeNew(path, feedbackMd(t, s, it, full, link));
-        res.files++;
+        await writeIfChanged(v, path, feedbackMd(t, s, it, full, link), stamp, res, it);
         if (!link) res.nolink.push(full);
         const n = countCodes(marks(it.feedback)); Object.keys(n).forEach(c => { tot[c] = (tot[c] || 0) + n[c]; });
       } catch (e) { res.failed.push(`${full}: ${e.message || e}`); }
@@ -1177,8 +1186,9 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
           `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...partsTable(t, rows, items), ...codeTable,
           t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
         const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
-        const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
-        await v.writeNew(p, md); res.klass = true;
+        const kres = { files: 0 };
+        await writeIfChanged(v, p, md, stamp, kres, t.reply.kw = t.reply.kw || {});
+        res.klass = kres.files ? true : 'same';
       } catch (e) { res.failed.push('Klassanalys: ' + (e.message || e)); }
     }
     try {
@@ -1213,16 +1223,13 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
       const path = `${folder}/${dir}/${safeName(full)} – ${sub}.md`;
       const oldPath = `${folder}/${sub}/${safeName(full)}.md`;
       try {
-        const old = await v.readIfExists(path);
-        if (old !== null) res.backup = await v.backupStudentFile(stamp, path, old);
         // Äldre namn (v3.1.0): samma namn som elevfilen – kopiera och ta bort
         const legacy = await v.readIfExists(oldPath);
         if (legacy !== null && /^typ:\s*bedömning\s*$/m.test(legacy)) {
           res.backup = await v.backupStudentFile(stamp, oldPath, legacy);
           await v.removeFile(oldPath); res.renamed = (res.renamed || 0) + 1;
         }
-        await v.writeNew(path, assessmentMd(t, s, it, full, link));
-        res.files++;
+        await writeIfChanged(v, path, assessmentMd(t, s, it, full, link), stamp, res, it);
         const e = eff(it);
         if (e.hold) { res.held = (res.held || []).concat(full); if (!link) res.nolink.push(full); continue; }
         const prog = isProg(t, it);
@@ -1237,7 +1244,6 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
         }
         if (link) {
           const txt = await v.readText(link);
-          res.backup = await v.backupStudentFile(stamp, link, txt);
           let r = txt;
           if (prog) {
             // Prognos: eget fält. Ett vanligt fält från en tidigare bedömning av samma text tas bort – den bedömningen gällde texten som färdig.
@@ -1245,8 +1251,7 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
             if (R.removeProp) { const x = R.removeProp(r, field); if (x.old !== undefined) { r = x.text; res.removed = (res.removed || []).concat(full); } }
           } else if (e.level != null) r = R.setProp(r, field, e.level).text;
           if (t.wProfile !== false) PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null && (!prog || PROG_PROFILE.includes(key))) r = R.setProp(r, prop, it.areas[key]).text; });
-          if (r !== txt) await v.writeText(link, r);
-          res.students++;
+          if (r !== txt) { res.backup = await v.backupStudentFile(stamp, link, txt); await v.writeText(link, r); res.students++; }
         } else res.nolink.push(full);
       } catch (e) { res.failed.push(`${full}: ${e.message || e}`); }
     }
@@ -1257,8 +1262,9 @@ ${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + 
         const progLines = progRows.length ? ['## Ofärdiga texter – prognos', `*${progRows.length} av ${rows.length} texter är bedömda som ofärdiga. De räknas inte in i betygsfördelningen.*`, '', '| Elev | Prognos | Språket |', '|---|---|---|', ...progRows.map(s => { const it2 = items[s.code], e2 = eff(it2); return `| ${nameOfSid(s.sid)} | ${it2.thin ? 'för lite text' : `${e2.grade || '–'} (nivå ${e2.level ?? '–'})`} | ${it2.lang ? `${it2.lang.grade || '–'} (nivå ${it2.lang.level ?? '–'})` : '–'} |`; }), ''] : [];
         const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...(areaIdsOf(t).length ? [`fokus: [${areasOf(t).map(a2 => JSON.stringify(a2.name)).join(', ')}]`] : []), ...(progRows.length ? [`prognoser: ${progRows.length}`] : []), '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...partsTable(t, rows, items), ...progLines, t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
         const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
-        const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
-        await v.writeNew(p, md); res.klass = true;
+        const kres = { files: 0 };
+        await writeIfChanged(v, p, md, stamp, kres, t.reply.kw = t.reply.kw || {});
+        res.klass = kres.files ? true : 'same';
       } catch (e) { res.failed.push('Klassanalys: ' + (e.message || e)); }
     }
     try {
@@ -1411,12 +1417,13 @@ ${aiTag(it)}${it.stale ? '<span class="tag warn-tag" title="Texten har lästs in
       ${noStudent ? `<p class="small warn-text">${noStudent} ${noStudent === 1 ? 'svar hör' : 'svar hör'} till en text utan vald elev och skrivs inte. Välj elev under 2. Texter.</p>` : ''}
       ${unlinked.length ? `<p class="small warn-text">Inte kopplade till någon elevfil (${form ? 'länken till eleven blir bara namnet' : 'bara bedömningsfilen skrivs'}): ${unlinked.map(s => esc(nameOfSid(s.sid))).join(', ')}. Koppla dem under Elevlogg → 📓 Obsidian eller i 📊 Resultat.</p>` : ''}
       <div class="warn-box">
+        <p class="small">Bara det som har ändrats skrivs om. Filer med samma innehåll som förra gången lämnas orörda, så det du har bockat av eller ändrat i Obsidian ligger kvar.</p>
         <p><b>Stäng Obsidian helt innan du skriver.</b> Appen sparar först en kopia av varje fil den ändrar (<code>.md.bak</code> i säkerhetskopiemappen).${form ? '' : ' Bara fälten ovan ändras i elevfilerna – allt annat lämnas som det är.'}</p>
         <label class="check"><input type="checkbox" data-bed-closed ${st.closedOk ? 'checked' : ''}> Obsidian är stängt</label>
       </div>
       <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${form ? (rows.length === 1 ? 'feedbackfil' : 'feedbackfiler') : (rows.length === 1 ? 'bedömning' : 'bedömningar')} till Obsidian`}</button>
       ${t.written ? `<p class="small muted">Senast skrivet ${esc(new Date(t.written.at).toLocaleString('sv-SE').slice(0, 16))}: ${t.written.files} bedömningsfiler, ${t.written.students} elevfiler.</p>` : ''}
-      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.held && d.held.length ? ` Avvaktar (AI-misstanke, inget skrivet i elevfilen): ${d.held.map(esc).join(', ')}.` : ''}${d.prog ? ` ${d.prog} ${d.prog === 1 ? 'ofärdig text' : 'ofärdiga texter'} skrevs som prognos.` : ''}${d.thin && d.thin.length ? ` För lite text (inget i elevfilen): ${d.thin.map(esc).join(', ')}.` : ''}${d.removed && d.removed.length ? ` Det gamla fältet <i>${esc(fieldOf(t))}</i> togs bort hos: ${d.removed.map(esc).join(', ')}.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
+      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass === true ? ', klassanalys' : ''}.${d.same ? ` ${d.same} ${d.same === 1 ? 'fil var' : 'filer var'} oförändrade och skrevs inte om.` : ''}${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.held && d.held.length ? ` Avvaktar (AI-misstanke, inget skrivet i elevfilen): ${d.held.map(esc).join(', ')}.` : ''}${d.prog ? ` ${d.prog} ${d.prog === 1 ? 'ofärdig text' : 'ofärdiga texter'} skrevs som prognos.` : ''}${d.thin && d.thin.length ? ` För lite text (inget i elevfilen): ${d.thin.map(esc).join(', ')}.` : ''}${d.removed && d.removed.length ? ` Det gamla fältet <i>${esc(fieldOf(t))}</i> togs bort hos: ${d.removed.map(esc).join(', ')}.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
     </section>`;
   }
 
