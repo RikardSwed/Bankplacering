@@ -6,8 +6,14 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.10.0';
+  const APP_VERSION = '3.11.0';
   const CHANGELOG = [
+    { v: '3.11.0', date: '2026-12-11', items: [
+      'Veckoschema under Elevlogg → 🗓 Schema: veckodag, tid, klass, ämne, jämna/udda veckor och placering per lektion.',
+      'Under en pågående lektion väljs klassen, ämnet och placeringen automatiskt i ✏️ Lektion.',
+      'Händelser kopplas till rätt lektion även när de skrivs in senare samma dag. Datum, tid och lektion går att ändra i formuläret.',
+      'Rådande placering per klass kan ställas in under Schema.'
+    ] },
     { v: '3.10.0', date: '2026-12-07', items: [
       'Elevlogg: sammanhanget Arbete i grupprum, förvalt när eleven sitter i grupprum enligt dagens plan, och en ny flik 🏠 Grupprum med alla händelser i grupprum per elev.',
       'Grupprum: ⛔ Inte i grupprum just nu – eleven stannar i klassrummet medan gruppen går, och flyttas ut ur kommande tillfällen.',

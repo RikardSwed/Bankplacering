@@ -518,7 +518,7 @@ Noah, k, med!: en kille</pre>
     },
     {
       id: 'g-logg', icon: '📝', title: 'Elevlogg', lead: 'Skriv upp vad som händer under lektionen och se mönster per elev, klass och vecka.',
-      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-grupprum', 'Händelser i grupprum'], ['g-logg-avvisning', 'Avvisning från lektionen'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
+      toc: [['g-logg-lektion', 'Under lektionen'], ['g-logg-handelse', 'En händelse'], ['g-logg-handelser', 'Utgå från händelsen'], ['g-logg-bank', 'Åtgärdsbanken'], ['g-logg-relation', 'Relation'], ['g-logg-planer', 'Planer per elev'], ['g-logg-trappa', 'Trappan och effekt'], ['g-logg-schema', 'Veckoschema'], ['g-logg-grupprum', 'Händelser i grupprum'], ['g-logg-avvisning', 'Avvisning från lektionen'], ['g-logg-uppm', 'Att uppmärksamma'], ['g-logg-elev', 'Per elev'], ['g-logg-mote', 'Inför möte'], ['g-logg-klass', 'Per klass'], ['g-logg-tid', 'Per vecka och dag'], ['g-logg-inst', 'Beteenden och ämnen'], ['g-logg-obsidian', 'Obsidian'], ['g-logg-kopia', 'Automatisk säkerhetskopia'], ['g-logg-data', 'Var sparas loggen?']],
       body: () => `
         <p>Elevloggen är för dina egna anteckningar om vad som händer på lektionerna – <b>både positivt och negativt</b>. Den använder samma elever och samma bänkplaceringar som resten av appen, så du behöver inte lägga in något två gånger.</p>
         <h3 id="g-logg-lektion">Under lektionen</h3>
@@ -564,6 +564,14 @@ Noah, k, med!: en kille</pre>
         <p><b>📈 Effekt</b> på elevens sida visar, för varje plan och varje ✓ Gjort, hur många gånger beteendet hände före och efter – så att du ser om det hjälpte.</p>
         <p><b>Ofta inblandade tillsammans:</b> klassvyn visar elever som ofta är med i samma negativa händelser. Tryck <b>Ska inte sitta med varandra</b> så håller bänkplaceringen isär dem nästa gång du lottar.</p>
         <p>Under ⚡ Händelser står också i vilka <b>situationer</b> negativa händelser oftast sker, med förslag på hur de kan förebyggas.</p>
+        <h3 id="g-logg-schema">Veckoschema</h3>
+        <p>Under <b>🗓 Schema</b> lägger du in dina lektioner: veckodag, tid, klass, ämne, om lektionen är varje vecka eller bara jämna/udda veckor, och vilken placering som ska visas (klassens rådande placering, en sparad placering eller ingen karta).</p>
+        <ul>
+          <li>Öppnar du <b>✏️ Lektion</b> under en pågående lektion väljs klassen, ämnet och placeringen automatiskt. Byter du klass själv står ditt val kvar resten av lektionen.</li>
+          <li>När du antecknar något kopplas händelsen till dagens lektion med klassen – den pågående, eller den senaste som har varit. Skriver du in något två timmar efter lektionen hamnar det ändå på rätt lektion, med lektionens starttid.</li>
+          <li>Datum, tid och lektion står överst i formuläret och går att ändra, till exempel om du skriver in något dagen efter.</li>
+          <li><b>Rådande placering per klass</b> (längst ner under Schema, eller <i>Placering</i> under Lektion) är den placering som gäller just nu, när lektionen inte har en egen.</li>
+        </ul>
         <h3 id="g-logg-grupprum">Händelser i grupprum</h3>
         <p>Under <i>Vad hände precis innan</i> finns <b>Arbete i grupprum</b>. Sitter eleven i ett grupprum enligt dagens tillfälle i grupprumsplanen är det förvalt, och vilket grupprum och vilken grupp sparas med händelsen. Fliken <b>🏠 Grupprum</b> visar alla händelser i grupprum per elev – och där kan du direkt markera <b>⛔ Inte i grupprum</b>.</p>
         <h3 id="g-logg-avvisning">Avvisning från lektionen</h3>

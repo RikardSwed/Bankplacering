@@ -181,10 +181,10 @@
   const labelOf = e => (behaviorOf(e.behaviorId) || {}).label || e.behaviorLabel || 'Anteckning';
 
   // Var eleven sitter: aktuell lottning för klassen, eller den senast sparade placeringen
-  function placementFor(classId) {
+  function placementFor(classId, ignoreLesson) {
     const { S, room } = B();
     const L = cfg();
-    const want = L.classSource[classId];
+    const want = !ignoreLesson && st.placeOverride && st.placeOverride.classId === classId ? st.placeOverride.id : L.classSource[classId];
     const opts = [];
     if (S.current && S.current.classId === classId && room(S.current.roomId) && Object.keys(S.current.assignment || {}).length) {
       opts.push({ id: 'current', name: 'Aktuell lottning', roomId: S.current.roomId, assignment: S.current.assignment });
@@ -240,8 +240,9 @@
   function render(v) {
     const { esc } = B();
     ensureClass();
+    if (st.view === 'lektion') autoSelectLesson();
     if (!loaded) { v.innerHTML = '<section class="card"><p class="muted">Läser in elevloggen …</p></section>'; return; }
-    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['avvisning', '🚪 Avvisningar'], ['grupprum', '🏠 Grupprum'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
+    const tabs = [['lektion', '✏️ Lektion'], ['handelser', '⚡ Händelser'], ['elev', '👤 Elev'], ['klass', '👥 Klass'], ['tid', '📅 Tid'], ['avvisning', '🚪 Avvisningar'], ['grupprum', '🏠 Grupprum'], ['schema', '🗓 Schema'], ['relation', '🤝 Relation'], ['trappa', '📶 Trappa'], ['obsidian', '📓 Obsidian'], ['inst', '⚙️ Inställningar']];
     const follow = entries.filter(e => e.followUp && !e.followDone).length;
     const nLadder = ladderAll().length;
     v.innerHTML = `<div class="wrap elog">
@@ -254,7 +255,7 @@
       <div id="elog-body"></div>
     </div>`;
     const body = $('#elog-body', v);
-    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, avvisning: renderDismiss, grupprum: renderGr, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
+    ({ trappa: renderLadder, lektion: renderLesson, handelser: renderEvents, relation: renderRelations, elev: renderStudent, klass: renderClass, tid: renderTime, avvisning: renderDismiss, grupprum: renderGr, schema: renderSchedule, inst: renderSettings, obsidian: b2 => window.Obsidian ? window.Obsidian.renderTab(b2) : renderLesson(b2) }[st.view] || renderLesson)(body);
     fillObsidian(v);
   }
 
@@ -280,7 +281,7 @@
     const nm = id => (idx.get(id) ? idx.get(id).s.name : '(borttagen elev)');
     const involved = ctx.forStudent && e.studentId !== ctx.forStudent;
     return `<div class="elog-entry ${e.kind} ${involved ? 'involved' : ''}">
-      <div class="ee-when"><b>${ctx.noDate ? '' : esc(shortDay(e.date)) + ' '}${esc(hm(e.ts))}</b><span class="small muted">${esc(e.subject || '')}${ctx.showClass && idx.get(e.studentId) ? ' · ' + esc(idx.get(e.studentId).k.name) : ''}</span></div>
+      <div class="ee-when"><b>${ctx.noDate ? '' : esc(shortDay(e.date)) + ' '}${esc(hm(e.ts))}</b><span class="small muted">${esc(e.subject || '')}${e.lesson ? ` · lektion ${esc(e.lesson.start)}${e.lesson.end ? '–' + esc(e.lesson.end) : ''}` : ''}${ctx.showClass && idx.get(e.studentId) ? ' · ' + esc(idx.get(e.studentId).k.name) : ''}</span></div>
       <div class="ee-what">
         <div><span class="ee-kind">${e.kind === 'pos' ? '＋' : '－'}</span> ${ctx.hideName && !involved ? '' : `<b>${esc(nm(e.studentId))}</b> – `}${esc(labelOf(e))}${involved ? ' <span class="tag inv-tag">inblandad</span>' : ''}</div>
         ${(e.others || []).length ? `<div class="small">med ${e.others.map(id => esc(nm(id))).join(', ')}</div>` : ''}
@@ -366,8 +367,9 @@
       <div class="row wrap gap">
         ${classSelect()}
         <label class="field">Ämne <select data-elsubject>${L.subjects.map(s => `<option ${s === st.subject ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-        <label class="field">Placering <select data-elsource>${opts.map(o => `<option value="${o.id}" ${p && p.id === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="none" ${!p ? 'selected' : ''}>Ingen karta – bara lista</option></select></label>
+        <label class="field">Placering <span class="small muted">(rådande)</span> <select data-elsource>${opts.map(o => `<option value="${o.id}" ${p && p.id === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="none" ${!p ? 'selected' : ''}>Ingen karta – bara lista</option></select></label>
       </div>
+      ${(() => { const nl = nowLesson(); if (nl && nl.classId === k.id) return `<p class="now-lesson small">🗓 Pågående lektion enligt schemat: <b>${esc(k.name)}</b> ${esc(lessonLabel(nl))}${st.placeOverride && st.placeOverride.classId === k.id ? ' – med lektionens placering' : ''}</p>`; return sched().length ? '' : '<p class="small muted">Tips: lägg in ditt veckoschema under <b>🗓 Schema</b>, så väljs klassen och placeringen automatiskt under lektionen.</p>'; })()}
       <p class="hint">Klicka på en elev för att skriva upp något som hänt – positivt eller negativt. Tid och lektion fylls i automatiskt.</p>
       ${map}
       ${rest.length ? `<div class="el-list">${p ? '<span class="small muted">Inte på kartan:</span>' : ''}${rest.map(s => `<button class="chip el-chip" data-ellog="${s.id}">${esc(s.name)} ${badge(s.id)}</button>`).join('')}</div>` : ''}
@@ -814,6 +816,14 @@
     };
     let showAll = false, adding = false, addingCtx = false;
     if (!d.context) d.context = [];
+    // Lektionen enligt schemat – den pågående, eller dagens senaste som redan har varit
+    const setLesson = (l, keepTime) => {
+      if (!l) { d.lessonId = null; d.lesson = null; return; }
+      d.lessonId = l.id; d.lesson = lessonSnap(l);
+      if (l.subject) d.subject = l.subject;
+      if (!keepTime && !inLesson(l, toMin(hm(d.ts)), 0, 0)) d.ts = d.date + 'T' + l.start;
+    };
+    if (!old) setLesson(lessonFor(k.id, d.date, hm(d.ts)));
     // Sitter eleven i grupprum idag? Då föreslås sammanhanget direkt
     const grNow = old ? null : grToday(k.id, sid, d.date);
     if (grNow) { d.context.push(GR_CTX); d.gr = grNow; }
@@ -826,6 +836,11 @@
       const others = k.students.filter(x => x.id !== sid && !near.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name, 'sv'));
       m.innerHTML = `<form method="dialog" class="modal elog-form">
         <div class="row between"><h3>${esc(info.s.name)}</h3><span class="small muted">${esc(k.name)} · ${esc(d.subject || '')} · ${esc(shortDay(d.date))} ${esc(hm(d.ts))}</span></div>
+        <div class="row gap wrap when-row">
+          <label class="small">Datum <input type="date" data-fdate value="${esc(d.date)}"></label>
+          <label class="small">Tid <input type="time" data-ftime value="${esc(hm(d.ts))}"></label>
+          ${(() => { const ls = lessonsOn(d.date, k.id); return ls.length || d.lesson ? `<label class="small">Lektion <select data-flesson><option value="">– ingen lektion –</option>${ls.map(l => `<option value="${l.id}" ${d.lessonId === l.id ? 'selected' : ''}>${esc(lessonLabel(l))}</option>`).join('')}${d.lesson && !ls.some(l => l.id === d.lessonId) ? `<option value="${esc(d.lessonId || '')}" selected>${esc(lessonLabel(d.lesson))}</option>` : ''}</select></label>` : (sched().length ? '<span class="small muted">Ingen lektion med klassen den dagen i schemat.</span>' : ''); })()}
+        </div>
         <div class="seg kindseg">${[['neg', '－ Negativt'], ['pos', '＋ Positivt']].map(([v2, l]) => `<button type="button" class="${d.kind === v2 ? 'on ' + v2 : ''}" data-fkind="${v2}">${l}</button>`).join('')}</div>
         <div class="beh-btns">${behs.map(b => `<button type="button" class="behbtn ${d.behaviorId === b.id ? 'on ' + d.kind : ''}" data-fbeh="${b.id}">${esc(b.label)}</button>`).join('')}
           ${adding ? `<span class="newbeh"><input id="f-newbeh" placeholder="Nytt beteende" autofocus><select id="f-newbehsubj"><option value="">Alla ämnen</option>${L.subjects.map(s => `<option ${s === d.subject ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><button type="button" class="btn small-btn primary" data-fnewbeh>Lägg till</button></span>` : '<button type="button" class="behbtn add" data-faddbeh>+ Nytt</button>'}</div>
@@ -860,6 +875,10 @@
     };
     m.oninput = e => { const f = e.target.dataset.ffield; if (f) d[f] = e.target.value; };
     m.onchange = e => {
+      const tg = e.target;
+      if (tg.matches('[data-fdate]') && tg.value) { d.date = tg.value; d.ts = d.date + 'T' + hm(d.ts); setLesson(lessonFor(k.id, d.date, hm(d.ts))); draw(); return; }
+      if (tg.matches('[data-ftime]') && tg.value) { d.ts = d.date + 'T' + tg.value; const l = lessonFor(k.id, d.date, tg.value); if (l && l.id !== d.lessonId && inLesson(l, toMin(tg.value))) setLesson(l, true); draw(); return; }
+      if (tg.matches('[data-flesson]')) { setLesson(lessonsOn(d.date, k.id).find(l => l.id === tg.value) || null); draw(); return; }
       if (e.target.matches('[data-ffollow]')) d.followUp = e.target.checked;
       if (e.target.matches('[data-fdis]')) { d.dismiss = e.target.checked ? { len: 'rest', min: 5, where: 'korridor', outcome: '', informed: [] } : null; if (e.target.checked) d.followUp = true; draw(); }
       if (e.target.matches('[data-fdismin]') && d.dismiss) d.dismiss.min = Math.max(1, +e.target.value || 0) || null;
@@ -1154,6 +1173,74 @@
     </section>${detail}`;
   }
 
+  // ---------- Veckoschema ----------
+  // L.schedule: [{ id, wd: 0–4 (mån–fre), start: 'HH:MM', end: 'HH:MM', classId, subject, weeks: 'all'|'even'|'odd', placementId: ''|id|'none' }]
+  const sched = () => { const L = cfg(); if (!Array.isArray(L.schedule)) L.schedule = []; return L.schedule; };
+  const toMin = x => { const [h, m] = String(x || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const weekOk = (l, iso) => !l.weeks || l.weeks === 'all' || ((isoWeek(iso) % 2 === 0) === (l.weeks === 'even'));
+  function lessonsOn(iso, classId) {
+    const wd = wdIdx(iso);
+    return sched().filter(l => l.wd === wd && l.start && weekOk(l, iso) && (!classId || l.classId === classId)).sort((a, b) => toMin(a.start) - toMin(b.start));
+  }
+  const inLesson = (l, t, before = 10, after = 10) => t >= toMin(l.start) - before && t <= toMin(l.end || l.start) + after;
+  // Lektionen då något hände: pågående vid tidpunkten, annars dagens senaste som redan har börjat, annars dagens första
+  function lessonFor(classId, iso, hhmm) {
+    const ls = lessonsOn(iso, classId);
+    if (!ls.length) return null;
+    const t = toMin(hhmm);
+    return ls.find(l => inLesson(l, t)) || ls.filter(l => toMin(l.start) <= t).pop() || ls[0];
+  }
+  function nowLesson() {
+    const now = new Date(), t = now.getHours() * 60 + now.getMinutes();
+    return lessonsOn(isoOf(now)).find(l => inLesson(l, t, 10, 5)) || null;
+  }
+  const lessonLabel = l => `${l.start}${l.end ? '–' + l.end : ''}${l.subject ? ' ' + l.subject : ''}`;
+  const lessonSnap = l => ({ id: l.id, start: l.start, end: l.end || '', subject: l.subject || '' });
+  // Välj den pågående lektionens klass (och placering) när man kommer till Lektion – en gång per lektion
+  function autoSelectLesson() {
+    const nl = nowLesson();
+    if (!nl || !B().S.classes.some(k => k.id === nl.classId)) return null;
+    const key = nl.id + '|' + today();
+    if (st.autoKey !== key) {
+      st.autoKey = key; st.classId = nl.classId; st.studentId = null;
+      if (nl.subject && cfg().subjects.includes(nl.subject)) st.subject = nl.subject;
+      st.placeOverride = nl.placementId ? { classId: nl.classId, id: nl.placementId } : null;
+    }
+    return nl;
+  }
+  const WEEKS = [['all', 'Varje vecka'], ['even', 'Jämna veckor'], ['odd', 'Udda veckor']];
+  function renderSchedule(body) {
+    const { S, esc } = B();
+    const L = cfg();
+    const list = sched();
+    const nl = nowLesson();
+    const plOpts = classId => placementFor(classId, true).opts;
+    const row = l => `<div class="sch-row" data-schrow="${l.id}">
+        <input type="time" value="${esc(l.start || '')}" data-sch="${l.id}|start" title="Börjar">
+        <span>–</span>
+        <input type="time" value="${esc(l.end || '')}" data-sch="${l.id}|end" title="Slutar">
+        <select data-sch="${l.id}|classId">${S.classes.map(k => `<option value="${k.id}" ${k.id === l.classId ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select>
+        <select data-sch="${l.id}|subject">${L.subjects.map(x => `<option ${x === l.subject ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <select data-sch="${l.id}|weeks">${WEEKS.map(([v2, t2]) => `<option value="${v2}" ${(l.weeks || 'all') === v2 ? 'selected' : ''}>${t2}</option>`).join('')}</select>
+        <select data-sch="${l.id}|placementId" title="Vilken placering som visas under lektionen"><option value="">Klassens rådande placering</option>${plOpts(l.classId).map(o => `<option value="${o.id}" ${l.placementId === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="none" ${l.placementId === 'none' ? 'selected' : ''}>Ingen karta</option></select>
+        <button class="linkbtn bad-text" data-schdel="${l.id}" title="Ta bort lektionen">✕</button>
+      </div>`;
+    body.innerHTML = `<section class="card">
+      <h2 class="h">🗓 Veckoschema</h2>
+      <p class="small muted">Lägg in dina lektioner. Då väljs klassen, ämnet och placeringen automatiskt när du öppnar <b>✏️ Lektion</b> under en pågående lektion, och varje händelse kopplas till rätt lektion – även om du skriver in den senare samma dag eller en annan dag.</p>
+      ${nl ? `<p class="now-lesson small">🟢 Pågår nu: <b>${esc((B().klass(nl.classId) || {}).name || '?')}</b> ${esc(lessonLabel(nl))}</p>` : ''}
+      ${S.classes.length ? '' : '<p class="warn-text">Lägg till en klass först.</p>'}
+      <div class="sch-week">${WD.slice(0, 5).map((d, i) => `<div class="sch-day"><h3 class="h3">${d}</h3>
+        ${list.filter(l => l.wd === i).sort((a, b) => toMin(a.start) - toMin(b.start)).map(row).join('') || '<p class="muted small">Inga lektioner.</p>'}
+        <button class="btn small-btn" data-schadd="${i}" ${S.classes.length ? '' : 'disabled'}>+ Lektion</button></div>`).join('')}</div>
+    </section>
+    <section class="card">
+      <h3 class="h3">Rådande placering per klass</h3>
+      <p class="small muted">Den placering som gäller just nu – den visas under lektionen om inte lektionen i schemat har en egen. Samma val som <i>Placering</i> under ✏️ Lektion.</p>
+      <div class="sch-place">${S.classes.map(k => { const { p, opts } = placementFor(k.id, true); return `<label class="field">${esc(k.name)} <select data-schplace="${k.id}">${opts.map(o => `<option value="${o.id}" ${p && p.id === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}<option value="none" ${!p ? 'selected' : ''}>Ingen karta</option></select></label>`; }).join('')}</div>
+    </section>`;
+  }
+
   // ---------- Händelser i grupprum ----------
   function renderGr(body) {
     const { S, esc } = B();
@@ -1254,6 +1341,15 @@
     if (cp) { const ta = cp.closest('.plan-item').querySelector('textarea'); const txt = `${cp.dataset.label}: ${ta.value}`; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Planen är kopierad – klistra in den i Obsidian.'), () => toast('Kunde inte kopiera.')); return true; }
     const vb = t.closest('[data-elview]'); if (vb) { st.view = vb.dataset.elview; B().render(); return true; }
     const gb = t.closest('[data-elgrban]'); if (gb) { const i2 = studentIndex().get(gb.dataset.elgrban); if (i2 && window.Grupprum && window.Grupprum.setBan) window.Grupprum.setBan(i2.k.id, i2.s.id, !i2.s.grBan); B().render(); return true; }
+    const sa = t.closest('[data-schadd]');
+    if (sa) {
+      const wd = +sa.dataset.schadd, same = sched().filter(l => l.wd === wd).sort((a, b) => toMin(a.start) - toMin(b.start)), prev = same[same.length - 1];
+      const start = prev && prev.end ? prev.end : '08:20', e2 = toMin(start) + 60;
+      const k0 = B().klass(st.classId) || B().S.classes[0];
+      sched().push({ id: B().uid(), wd, start, end: String(Math.floor(e2 / 60) % 24).padStart(2, '0') + ':' + String(e2 % 60).padStart(2, '0'), classId: k0 ? k0.id : '', subject: (k0 && cfg().classSubject[k0.id]) || cfg().subjects[0] || '', weeks: 'all', placementId: '' });
+      B().save(); B().render(); return true;
+    }
+    const sdl = t.closest('[data-schdel]'); if (sdl) { cfg().schedule = sched().filter(l => l.id !== sdl.dataset.schdel); B().save(); B().render(); return true; }
     const dg = t.closest('[data-eldisgo]'); if (dg) { const i2 = studentIndex().get(dg.dataset.eldisgo); st.view = 'avvisning'; st.disStud = dg.dataset.eldisgo; st.disClass = i2 ? i2.k.id : 'all'; B().render(); return true; }
     const dc = t.closest('[data-eldisclassgo]'); if (dc) { st.view = 'avvisning'; st.disClass = dc.dataset.eldisclassgo; st.disStud = ''; B().render(); return true; }
     if (t.closest('[data-elfollow]')) { st.view = 'klass'; st.onlyFollow = true; st.period = 'all'; B().render(); return true; }
@@ -1324,7 +1420,13 @@
     if (t.matches('[data-eldisstud]')) { st.disStud = t.value; B().render(); return true; }
     if (t.matches('[data-elclass]')) { st.classId = t.value; st.subject = L.classSubject[t.value] || st.subject; st.studentId = null; B().render(); return true; }
     if (t.matches('[data-elsubject]')) { st.subject = t.value; L.classSubject[st.classId] = t.value; B().save(); B().render(); return true; }
-    if (t.matches('[data-elsource]')) { L.classSource[st.classId] = t.value; B().save(); B().render(); return true; }
+    if (t.matches('[data-elsource]')) { L.classSource[st.classId] = t.value; st.placeOverride = null; B().save(); B().render(); return true; }
+    if (t.matches('[data-schplace]')) { L.classSource[t.dataset.schplace] = t.value; B().save(); B().render(); return true; }
+    if (t.matches('[data-sch]')) {
+      const [id, f] = t.dataset.sch.split('|'); const l = sched().find(x => x.id === id);
+      if (l) { l[f] = t.value; if (f === 'classId') { l.placementId = ''; if (L.classSubject[t.value]) l.subject = L.classSubject[t.value]; } if (f === 'start' && (!l.end || toMin(l.end) <= toMin(l.start))) { const e2 = toMin(l.start) + 60; l.end = String(Math.floor(e2 / 60) % 24).padStart(2, '0') + ':' + String(e2 % 60).padStart(2, '0'); } B().save(); B().render(); }
+      return true;
+    }
     if (t.matches('[data-elstudent]')) { st.studentId = t.value || null; B().render(); return true; }
     if (t.matches('[data-elevelclass]')) { st.elevClass = t.value; st.studentId = null; B().render(); return true; }
     if (t.matches('[data-elklass]')) { st.klassSel = t.value; B().render(); return true; }
