@@ -750,6 +750,7 @@ Noah, k, med!: en kille</pre>
         <h3 id="g-bed-komplettera">Sena och omgjorda texter</h3>
         <ul>
           <li><b>Läs in nya texter</b> i samma uppgift, en eller flera. En text från en elev som redan finns <b>ersätter</b> den gamla, men behåller sin kod (T03 osv.), så att svaren aldrig hamnar hos fel elev. Har texten ändrats efter svaret märks den <i>⚠ ny text, gammalt svar</i>.</li>
+          <li>Känns texten inte igen automatiskt kan du välja eleven själv i listan. Har eleven redan en bedömd text tar den nya texten över den gamla textens kod på samma sätt, och den gamla texten tas bort.</li>
           <li>Kryssa i <b>Bara texter som saknar svar eller har ändrats efter svaret</b> under 4. Då innehåller paketet bara de texterna, och ingen ny klassanalys beställs.</li>
           <li>Klistra in svaret under <b>Klistra in mer</b>. Svaren läggs till, eller ersätter svaret för samma kod. Övriga elevers svar och klassanalysen ligger kvar.</li>
           <li>Skriv till Obsidian som vanligt. Allt skrivs om med kopior först. Elever som inte fick ett nytt svar får samma innehåll som förut.</li>

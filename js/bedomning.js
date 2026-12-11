@@ -1709,8 +1709,19 @@ ${aiTag(it)}${it.stale ? '<span class="tag warn-tag" title="Texten har lästs in
       const s = t.subs.find(x => x.id === tg.dataset.bedSid); if (!s) return true;
       if (tg.value === 'skip') { s.skip = true; delete s.sid; }
       else { s.skip = false; s.sid = tg.value || undefined; s.how = 'vald'; const p = studentOf(s.sid); if (p && !s.file) s.name = p.fullName || p.name; }
-      // samma elev på två texter: den andra blir utan elev
-      if (s.sid) t.subs.forEach(o => { if (o !== s && o.sid === s.sid) { delete o.sid; o.how = ''; } });
+      // Samma elev på två texter. Har den andra texten redan ett svar, och den här inget, är den här en ny version:
+      // den tar över den gamla kodens plats (svaret märks som gammalt) och den gamla texten tas bort.
+      // Annars blir den andra texten utan elev (en rättad koppling).
+      if (s.sid) {
+        const items = (t.reply && t.reply.items) || {};
+        t.subs.filter(o => o !== s && o.sid === s.sid).forEach(o => {
+          if (items[o.code] && !items[s.code]) {
+            if (String(o.raw || '').trim() !== String(s.raw || '').trim()) items[o.code].stale = true;
+            s.code = o.code; s.id = o.id;
+            t.subs = t.subs.filter(x => x !== o);
+          } else { delete o.sid; o.how = ''; }
+        });
+      }
       persist(t); B().render(); return true;
     }
     return false;

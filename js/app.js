@@ -6,8 +6,11 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.13.0';
+  const APP_VERSION = '3.13.1';
   const CHANGELOG = [
+    { v: '3.13.1', date: '2026-12-11', items: [
+      'Väljer du eleven själv för en ny text och eleven redan har en bedömd text, tar den nya texten över den gamla kodens plats. Den gamla texten tas bort och svaret märks som gammalt.'
+    ] },
     { v: '3.13.0', date: '2026-12-11', items: [
       'Bedömning: en ny text från en elev som redan finns behåller sin kod, så att svaret aldrig hamnar hos fel elev. Ändrade texter märks ⚠ ny text, gammalt svar.',
       'Nya texter får aldrig en kod som redan har ett svar.',
