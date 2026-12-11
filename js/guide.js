@@ -736,6 +736,17 @@ Noah, k, med!: en kille</pre>
         </ul>
         <h3 id="g-bed-stil">Feedbackstil 1–3</h3>
         <p>Ovanför granskningen väljer du <b>feedbackstil</b> för 📋-knappen: <b>3 Formaterad</b> (som Claude skriver – rubriker, citat i kursiv och fel i fetstil), <b>2 Mellan</b> (rader och numrering men ingen fetstil eller kursiv) eller <b>1 Enkel</b> (vanlig löptext). Innehållet är detsamma – bara utseendet skiljer, så att feedbacken inte behöver se AI-gjord ut. Förhandsvisa stilen under varje elev. Alla tre versionerna skrivs till Obsidian, så att du kan välja där också.</p>
+        <h3 id="g-bed-ofardig">Ofärdiga texter – prognos</h3>
+        <p>Med betyg kan du kryssa i <b>Texterna kan vara ofärdiga</b>. Då avgör Claude för varje text om den är färdig. Valet påverkar bara bedömningen till dig, inte feedbacken till eleven.</p>
+        <ul>
+          <li><b>Färdig text</b> bedöms som vanligt.</li>
+          <li><b>Ofärdig text</b> får en <b>prognos</b>: vart arbetet pekar om eleven gör klart texten på samma sätt. Den får också en <b>språknivå</b>: bara språket i det som finns (meningar, ordförråd, korrekthet).</li>
+          <li>Är det för lite text säger Claude det, och då skrivs inget i elevfilen.</li>
+          <li>I elevfilen skrivs prognosen i fältet <i>Text – prognos – uppgift</i>, och bara profilfälten <i>sentences</i> och <i>words</i> uppdateras. Finns ett vanligt <i>Text – uppgift</i> från en tidigare bedömning av samma text tas det bort.</li>
+          <li>I bedömningsfilen står <i>textprognos</i> och <i>språkbetyg</i> i stället för <i>betyg</i>.</li>
+          <li>Du kan ändra Färdig/Ofärdig i granskningen.</li>
+          <li>Utan krysset ses alla texter som färdiga, och det som saknas räknas in i betyget.</li>
+        </ul>
         <h3 id="g-bed-ai">Misstänkt AI-text</h3>
         <p>Claude flaggar texter där något tyder på att hela eller delar av texten är skriven med AI, till exempel en nivå som inte stämmer med elevens tidigare texter eller ett plötsligt stilbyte. Som jämförelse följer elevens tidigare bedömda texter (bara nivåerna) och betygen i elevfilens fält <i>tidigare betyg</i> och <i>prognosbetyg</i> (bara bokstaven) med i paketet – inga namn. Fälten läses automatiskt om elevfilen är kopplad; finns de inte hoppas de över. Flaggade texter får en röd markering i steg 5 med citat och motivering. Vid <i>delvis</i> får du två bedömningar: om eleven har skrivit allt, och utan den misstänkta delen.</p>
         <ul>

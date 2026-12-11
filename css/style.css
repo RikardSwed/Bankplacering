@@ -1038,3 +1038,7 @@ table.gr-ev th, table.gr-ev td { border-bottom: 1px solid var(--line); padding: 
 .sch-place { display: flex; flex-wrap: wrap; gap: 10px; }
 .when-row { margin: 4px 0 8px; align-items: center; }
 .when-row input, .when-row select { font-size: 13px; }
+
+/* v3.12.0 – ofärdiga texter, prognos */
+.prog-box { background: #eef3fb; border-left: 3px solid #5b7fbf; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+select.prog-sel { background: #eef3fb; border-color: #5b7fbf; }

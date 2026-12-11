@@ -164,6 +164,27 @@
     lines.splice(at, 0, line);
     return { text: bom + lines.join(eol), old: undefined, key, created: true };
   }
+  // Ta bort en egenskap (med eventuella fortsättningsrader). Ger { text, old } – old är undefined om den inte fanns.
+  function removeProp(text, key) {
+    const bom = text.startsWith('\ufeff') ? '\ufeff' : '';
+    const t = bom ? text.slice(1) : text;
+    const eol = t.includes('\r\n') ? '\r\n' : '\n';
+    const lines = t.split(/\r?\n/);
+    if (!/^---\s*$/.test(lines[0] || '')) return { text, old: undefined };
+    const end = lines.findIndex((l, i) => i > 0 && /^---\s*$/.test(l));
+    if (end < 0) return { text, old: undefined };
+    const kn = keyNorm(key);
+    for (let i = 1; i < end; i++) {
+      const k = keyOf(lines[i]);
+      if (k && keyNorm(k) === kn) {
+        let j = i + 1; while (j < end && /^\s+\S/.test(lines[j])) j++;
+        const old = lines[i].slice(lines[i].indexOf(':') + 1).trim();
+        lines.splice(i, j - i);
+        return { text: bom + lines.join(eol), old };
+      }
+    }
+    return { text, old: undefined };
+  }
   function getProp(text, key) {
     const fm = O() ? O().parseFrontmatter(text) : null;
     if (!fm) return undefined;
@@ -474,5 +495,5 @@
     setTimeout(() => { if (!sess.rows || !sess.rows.length) doParse(); }, 30);
   });
 
-  window.Resultat = { render, onClick, onChange, parse, match: autoMatch, namesOf, setProp, getProp, seriesOf, collectSeries, nextKey, addNumberType, _sess: sess };
+  window.Resultat = { render, onClick, onChange, parse, match: autoMatch, namesOf, setProp, getProp, removeProp, seriesOf, collectSeries, nextKey, addNumberType, _sess: sess };
 })();

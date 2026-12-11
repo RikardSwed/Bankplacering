@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.11.0';
+  const APP_VERSION = '3.12.0';
   const CHANGELOG = [
+    { v: '3.12.0', date: '2026-12-11', items: [
+      'Bedömning med betyg: valet Texterna kan vara ofärdiga. Claude avgör färdig/ofärdig. Ofärdiga texter får prognos och språknivå, och elevfeedbacken påverkas inte.',
+      'Prognosen skrivs i elevfilen som Text – prognos – uppgift. Ett gammalt Text – uppgift för samma text tas bort, och bara profilfälten sentences och words uppdateras.',
+      'Bedömningsfilen får textprognos, Prognos nivå, språkbetyg och Språknivå. Klassanalysen listar prognoserna för sig.'
+    ] },
     { v: '3.11.0', date: '2026-12-11', items: [
       'Veckoschema under Elevlogg → 🗓 Schema: veckodag, tid, klass, ämne, jämna/udda veckor och placering per lektion.',
       'Under en pågående lektion väljs klassen, ämnet och placeringen automatiskt i ✏️ Lektion.',

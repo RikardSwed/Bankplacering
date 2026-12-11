@@ -530,7 +530,8 @@ ${a.style || STYLE.custom}
     if (o.grade) L.push('- **Färdighet åk 9:** samma text placerad på åk 9-skalan (1–10, utan glidande skala) – för att kunna följa utvecklingen över åren.');
     L.push('- **Områden:** 0–3 per område (0 = under E, 1 = E, 2 = C, 3 = A), bara på raden *Områden*.');
     if (o.teacher) L.push('- **Lärarkommentar** på svenska, löptext utan siffror: vad eleven behöver, var bedömningen är osäker, och om något i texten bör lyftas med eleven.');
-    if (o.klass) L.push('- **Klassanalys** efter sista paketet: fördelning av betyg, vanligaste utvecklingsområden och styrkor per område, 3–5 anonymiserade exempelmeningar att använda i genomgångar, och förslag på nästa lektionsfokus.');
+    if (o.grade) L.push(unfOn(t) ? UNF_ORDER : '- **Texterna ska ses som färdiga:** det som saknas (delar som uppgiften kräver, ett slut) räknas in i bedömningen.');
+    if (o.klass) L.push('- **Klassanalys** efter sista paketet: fördelning av betyg, vanligaste utvecklingsområden och styrkor per område, 3–5 anonymiserade exempelmeningar att använda i genomgångar, och förslag på nästa lektionsfokus.' + (unfOn(t) ? ' Räkna prognoserna för de ofärdiga texterna för sig – blanda inte in dem i betygsfördelningen.' : ''));
     return L.join('\n');
   }
   // ---------- Misstänkt AI-text ----------
@@ -587,11 +588,27 @@ AI-säkerhet: låg | medel | hög   (bara vid delvis eller hela)`;
       const sub = x.subs.find(y => y.sid === sid && !y.skip), it = sub && x.reply.items[sub.code];
       if (!it || it.level == null) return null;
       const e = eff(it), lbl = (STAGES.find(z => z[0] === x.stage) || [, x.stage || ''])[1];
-      return { at: (x.reply && x.reply.at) || x.created || '', txt: `Nivå ${e.level}${e.skill != null ? `, Färdighet åk 9: ${e.skill}` : ''} (${x.name || 'uppgift'}${lbl ? ', ' + lbl : ''}${aiFlag(it) ? ', flaggad för misstänkt AI' : ''})` };
+      return { at: (x.reply && x.reply.at) || x.created || '', txt: `${isProg(x, it) ? 'Prognos (ofärdig text): nivå' : 'Nivå'} ${e.level}${e.skill != null ? `, Färdighet åk 9: ${e.skill}` : ''} (${x.name || 'uppgift'}${lbl ? ', ' + lbl : ''}${aiFlag(it) ? ', flaggad för misstänkt AI' : ''})` };
     }).filter(Boolean).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2);
     const g = gradesOf(sid);
     return (g.length ? ` · ${g.join(', ')}` : '') + (out.length ? ` · Tidigare texter: ${out.map(o => o.txt).join('; ')}` : '');
   }
+  // ---------- Ofärdiga texter: prognos + språknivå ----------
+  // Bara när läraren har valt det. Annars ses alla texter som färdiga.
+  const unfOn = t => !isForm(t) && !!(t.order && t.order.grade && t.order.unfinished);
+  const isProg = (t, it) => unfOn(t) && it && it.done === 'nej';
+  const UNF_ORDER = `- **Texterna kan vara ofärdiga.** Avgör för varje text om den är färdig och skriv \`Färdig: ja\` eller \`Färdig: nej\`. Ofärdig = delar som uppgiften kräver saknas, texten har inget slut eller tar slut mitt i.
+  - **Färdig text:** bedöm som vanligt.
+  - **Ofärdig text:** *Betyg*, *Nivå* och *Färdighet åk 9* blir en **prognos** – vad arbetet pekar mot om eleven gör klart texten på samma sätt. Sänk inte för det som saknas. Skriv också raden \`Språknivå: Betyg C; Nivå 6\` – bara språket i det som finns: meningsbyggnad, ordförråd, variation och korrekthet, utan hänsyn till uppgiftens krav.
+  - *Säkerhet* ska spegla hur mycket text det finns. På raden *Områden* bedömer du *Sentences & grammar* och *Words & spelling*; skriv \`-\` för *Content & task* och *Structure & flow* om de inte går att bedöma.
+  - Är texten för kort för att säga något (ungefär under 40 ord): skriv \`Prognos: för lite text\` och inget betyg.
+  - Börja *Motiveringen* med vad som finns och vad som saknas, och vad prognosen bygger på.
+  - **Elevfeedbacken påverkas inte:** styrkor och förbättringar som vanligt, utifrån det som finns. Prognosen är bara till läraren.`;
+  const FORMAT_UNF = `Färdig: ja | nej
+Språknivå: Betyg C; Nivå 6   (bara vid Färdig: nej)
+Prognos: för lite text   (bara om texten är för kort)`;
+  const fieldProg = t => { const f = fieldOf(t); return /^Text\s*[–-]\s*/.test(f) ? f.replace(/^Text\s*[–-]\s*/, 'Text – prognos – ') : 'Prognos – ' + f; };
+  const PROG_PROFILE = ['sentences', 'words'];   // bara språket går att bedöma i en ofärdig text
   const FORMAT = `=== T01 ===
 Betyg: C
 Nivå: 6
@@ -822,7 +839,7 @@ ${sumAreaSection(t)}
 
 ${aiBlock(true)}
 **Svara exakt i det här formatet, ett block per text:**
-${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) + '\nOmråden:') : FORMAT}
+${(() => { let F = partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) + '\nOmråden:') : FORMAT; if (unfOn(t)) F = F.replace('Säkerhet:', FORMAT_UNF + '\nSäkerhet:'); return F; })()}
 
 ### TEXTER
 `;
@@ -845,6 +862,11 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
       const it = { code: id, grade: field(/^\s*Betyg:\s*([A-F])\b/mi).toUpperCase(), level: num(/^\s*Nivå:\s*(\d+(?:[.,]\d+)?)/mi), skill: num(/^\s*Färdighet(?:\s*åk\s*9)?:\s*(\d+(?:[.,]\d+)?)/mi),
         conf: field(/^\s*Säkerhet:\s*([^\n|]+)/mi).toLowerCase(), note: field(/^\s*Elevtext:\s*(.+)$/mi), areas: {} };
       const omr = field(/^\s*Områden:\s*(.+)$/mi);
+      const done = field(/^\s*Färdig:\s*(ja|nej)\b/mi).toLowerCase();
+      if (done) it.done = done;
+      const sp = field(/^\s*Språknivå:\s*(.+)$/mi);
+      if (sp) { const g = /Betyg:?\s*([A-F])\b/i.exec(sp), l = /Nivå:?\s*(\d+(?:[.,]\d+)?)/i.exec(sp); it.lang = { grade: g ? g[1].toUpperCase() : '', level: l ? +l[1].replace(',', '.') : null }; }
+      if (/^\s*Prognos:\s*för lite/mi.test(head)) { it.thin = true; if (!it.done) it.done = 'nej'; }
       const stat = field(/^\s*Status:\s*(.+)$/mi);
       const aiF = field(/^\s*AI:\s*(nej|delvis|hela)\b/mi).toLowerCase();
       if (aiF) {
@@ -994,16 +1016,26 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
     const L = ['---', 'typ: bedömning', `elev: ${JSON.stringify(link ? V().wikiLink(link) : '[[' + full + ']]')}`, `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`];
     if (t.textType) L.push(`texttyp: ${yq(t.textType)}`);
     L.push(`datum: ${new Date().toISOString().slice(0, 10)}`, `årskurs: ${yq(stageLbl)}`);
-    const e = eff(it);
-    if (e.grade) L.push(`betyg: ${e.grade}`);
-    if (e.level != null) L.push(`Text nivå: ${e.level}`);
-    if (e.skill != null) L.push(`Färdighet åk 9: ${e.skill}`);
+    const e = eff(it), prog = isProg(t, it);
+    if (prog) {
+      L.push('ofärdig: true');
+      if (it.thin) L.push('prognos: för lite text');
+      if (e.grade && !it.thin) L.push(`textprognos: ${e.grade}`);
+      if (e.level != null && !it.thin) L.push(`Prognos nivå: ${e.level}`);
+      if (it.lang && it.lang.grade) L.push(`språkbetyg: ${it.lang.grade}`);
+      if (it.lang && it.lang.level != null) L.push(`Språknivå: ${it.lang.level}`);
+    } else {
+      if (e.grade) L.push(`betyg: ${e.grade}`);
+      if (e.level != null) L.push(`Text nivå: ${e.level}`);
+    }
+    if (e.skill != null && !(prog && it.thin)) L.push(`Färdighet åk 9: ${e.skill}`);
     if (it.conf) L.push(`säkerhet: ${yq(it.conf)}`);
     aiProps(it).forEach(x => L.push(x));
-    PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) L.push(`${prop}: ${it.areas[key]}`); });
+    PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null && (!prog || PROG_PROFILE.includes(key))) L.push(`${prop}: ${it.areas[key]}`); });
     if (areaIdsOf(t).length) L.push(`fokus: [${areasOf(t).map(a => JSON.stringify(a.name)).join(', ')}]`);
     partProps(t, it).forEach(x => L.push(x));
     L.push('---', `# ${t.name || 'Uppgift'} – ${full}`, '');
+    if (prog) L.push(`> [!info] Ofärdig text – prognos\n> ${it.thin ? 'För lite text för en prognos.' : `Om eleven gör klart texten på samma sätt pekar den mot **${e.grade || '–'}** (nivå ${e.level ?? '–'}).`}${it.lang && (it.lang.grade || it.lang.level != null) ? ` Språket i det som finns: **${it.lang.grade || '–'}** (nivå ${it.lang.level ?? '–'}).` : ''}${it.conf ? ` Säkerhet: ${it.conf}.` : ''}\n> I elevfilen: *${fieldProg(t)}*.`, '');
     fbSection('## Feedback till eleven', it, dec).forEach(x => L.push(x));
     followUp(t, it).forEach(x => L.push(x));
     if (it.motivation) L.push('## Motivering', dec(it.motivation), '');
@@ -1150,21 +1182,37 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
         res.files++;
         const e = eff(it);
         if (e.hold) { res.held = (res.held || []).concat(full); if (!link) res.nolink.push(full); continue; }
+        const prog = isProg(t, it);
+        if (prog) res.prog = (res.prog || 0) + 1;
+        if (prog && it.thin) {
+          res.thin = (res.thin || []).concat(full);
+          if (!link) { res.nolink.push(full); continue; }
+          // Inget nytt i elevfilen – men ett vanligt fält från en tidigare bedömning av samma text tas bort
+          const txt0 = await v.readText(link), x0 = R.removeProp ? R.removeProp(txt0, field) : { old: undefined };
+          if (x0.old !== undefined) { res.backup = await v.backupStudentFile(stamp, link, txt0); await v.writeText(link, x0.text); res.removed = (res.removed || []).concat(full); }
+          continue;
+        }
         if (link) {
           const txt = await v.readText(link);
           res.backup = await v.backupStudentFile(stamp, link, txt);
           let r = txt;
-          if (e.level != null) r = R.setProp(r, field, e.level).text;
-          if (t.wProfile !== false) PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null) r = R.setProp(r, prop, it.areas[key]).text; });
+          if (prog) {
+            // Prognos: eget fält. Ett vanligt fält från en tidigare bedömning av samma text tas bort – den bedömningen gällde texten som färdig.
+            if (e.level != null) r = R.setProp(r, fieldProg(t), e.level).text;
+            if (R.removeProp) { const x = R.removeProp(r, field); if (x.old !== undefined) { r = x.text; res.removed = (res.removed || []).concat(full); } }
+          } else if (e.level != null) r = R.setProp(r, field, e.level).text;
+          if (t.wProfile !== false) PROFILE.forEach(([key, prop]) => { if (it.areas && it.areas[key] != null && (!prog || PROG_PROFILE.includes(key))) r = R.setProp(r, prop, it.areas[key]).text; });
           if (r !== txt) await v.writeText(link, r);
           res.students++;
         } else res.nolink.push(full);
       } catch (e) { res.failed.push(`${full}: ${e.message || e}`); }
     }
-    if (t.wKlass !== false && (t.reply.klass || partsOf(t).length)) {
+    if (t.wKlass !== false && (t.reply.klass || partsOf(t).length || rows.some(s => isProg(t, items[s.code])))) {
       try {
         const k = klassOf(t);
-        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...(areaIdsOf(t).length ? [`fokus: [${areasOf(t).map(a2 => JSON.stringify(a2.name)).join(', ')}]`] : []), '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...partsTable(t, rows, items), t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
+        const progRows = rows.filter(s => isProg(t, items[s.code]));
+        const progLines = progRows.length ? ['## Ofärdiga texter – prognos', `*${progRows.length} av ${rows.length} texter är bedömda som ofärdiga. De räknas inte in i betygsfördelningen.*`, '', '| Elev | Prognos | Språket |', '|---|---|---|', ...progRows.map(s => { const it2 = items[s.code], e2 = eff(it2); return `| ${nameOfSid(s.sid)} | ${it2.thin ? 'för lite text' : `${e2.grade || '–'} (nivå ${e2.level ?? '–'})`} | ${it2.lang ? `${it2.lang.grade || '–'} (nivå ${it2.lang.level ?? '–'})` : '–'} |`; }), ''] : [];
+        const md = ['---', 'typ: klassanalys', `klass: ${yq(k ? k.name : '')}`, `uppgift: ${yq(t.name || '')}`, `datum: ${d.toISOString().slice(0, 10)}`, ...(areaIdsOf(t).length ? [`fokus: [${areasOf(t).map(a2 => JSON.stringify(a2.name)).join(', ')}]`] : []), ...(progRows.length ? [`prognoser: ${progRows.length}`] : []), '---', `# Klassanalys – ${t.name || ''}${k ? ' – ' + k.name : ''}`, '', ...partsTable(t, rows, items), ...progLines, t.reply.klass ? decoder(t)(t.reply.klass) : '', ''].join('\n');
         const p = `${folder}/${dir}/00 Klassanalys – ${dir}.md`;
         const old = await v.readIfExists(p); if (old !== null) await v.backupStudentFile(stamp, p, old);
         await v.writeNew(p, md); res.klass = true;
@@ -1174,7 +1222,7 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
       let tj = await v.readTypes();
       if (tj !== null) {
         const orig = tj;
-        [field, 'Text nivå', 'Färdighet åk 9', ...PROFILE.map(p => p[1]), ...partsOf(t).map(p => p.prop)].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
+        [field, 'Text nivå', 'Färdighet åk 9', ...(unfOn(t) ? [fieldProg(t), 'Prognos nivå', 'Språknivå'] : []), ...PROFILE.map(p => p[1]), ...partsOf(t).map(p => p.prop)].forEach(key => { const x = R.addNumberType(tj, key); if (x && x.changed) tj = x.text; });
         if (tj !== orig) { await v.backupStudentFile(stamp, '.obsidian/types.json', orig); await v.writeTypes(tj); }
       }
     } catch (e) { /* typerna är inte nödvändiga */ }
@@ -1195,6 +1243,7 @@ ${partsOf(t).length ? FORMAT.replace('Områden:', 'Status: ' + statusExample(t) 
       ${got.length ? `<p class="small">Svar finns för <b>${got.length}</b> av ${codes.length} texter${t.reply.klass ? ' och klassanalysen' : ''}.${codes.length > got.length ? ` <span class="warn-text">Saknas: ${codes.filter(c => !items[c]).join(', ')}</span>` : ''}${extra.length ? ` <span class="warn-text">Okända koder i svaret: ${extra.join(', ')}</span>` : ''}</p>` : '<p class="small muted">Kopiera hela svaret från Claude – från <code>=== T01 ===</code> till slutet – och klistra in här. Har du flera paket klistrar du in svaren efter varandra.</p>'}
       ${open ? `<textarea class="res-paste" data-bed-reply rows="6" placeholder="Klistra in Claudes svar här …"></textarea><div class="row gap"><button class="btn primary" data-bed="reply">Läs in svaret</button>${got.length ? '<button class="btn ghost" data-bed="replyclose">Avbryt</button>' : ''}</div>` : `<button class="btn ghost small-btn" data-bed="replyopen">Klistra in mer (fler paket eller ett nytt svar)</button>`}
       ${(() => { const fl = got.filter(c => aiFlag(items[c])); return fl.length ? `<p class="small ai-box">⚠ <b>${fl.length} ${fl.length === 1 ? 'text är flaggad' : 'texter är flaggade'}</b> för misstänkt AI: ${fl.join(', ')}. Öppna dem nedan och välj vad som ska gälla – förvalt är att eleven har skrivit texten.</p>` : ''; })()}
+      ${(() => { const pr = got.filter(c => isProg(t, items[c])); return pr.length ? `<p class="small prog-box">📈 <b>${pr.length} ${pr.length === 1 ? 'text är bedömd' : 'texter är bedömda'} som ofärdiga</b> och får en prognos: ${pr.join(', ')}. Ändra under <i>Färdig/Ofärdig</i> om du inte håller med.</p>` : (unfOn(t) && got.length && !got.some(c => items[c].done) ? '<p class="small warn-text">Svaret saknar raden <i>Färdig:</i> – var paketet kopierat innan du valde ofärdiga texter? Alla räknas som färdiga.</p>' : ''); })()}
       ${got.length ? reviewList(t) : ''}
     </section>
     ${got.length ? writeCard(t) : ''}`;
@@ -1261,7 +1310,8 @@ ${aiTag(it)}
         const who = s.sid ? esc(nameOfSid(s.sid)) : '<span class="warn-text">ingen elev vald</span>';
         return `<details class="bed-revrow" data-bed-rev="${s.code}" ${st.revOpen[s.code] ? 'open' : ''}>
           <summary><span class="code">${s.code}</span><span class="rev-name">${who}</span>
-            <select data-bedr="${s.code}|grade">${GRADES.map(g => `<option ${g === it.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
+            ${unfOn(t) ? `<select data-bedr="${s.code}|done" class="${isProg(t, it) ? 'prog-sel' : ''}" title="Claude har avgjort – ändra om du inte håller med"><option value="ja" ${isProg(t, it) ? '' : 'selected'}>Färdig</option><option value="nej" ${isProg(t, it) ? 'selected' : ''}>Ofärdig – prognos</option></select>` : ''}
+            <select data-bedr="${s.code}|grade" title="${isProg(t, it) ? 'Prognos' : 'Betyg'}">${GRADES.map(g => `<option ${g === it.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
             <label class="small">nivå <input type="number" min="1" max="10" class="numin" data-bedr="${s.code}|level" value="${it.level ?? ''}"></label>
             <span class="rev-areas">${PROFILE.map(([key, , label]) => `<label class="small" title="${label}">${label.split(' ')[0]} <input type="number" min="0" max="3" class="numin tiny" data-bedr="${s.code}|area:${key}" value="${it.areas && it.areas[key] != null ? it.areas[key] : ''}"></label>`).join('')}</span>
             ${it.conf ? `<span class="tag ${it.conf.startsWith('låg') ? 'warn-tag' : ''}">${esc(it.conf)}</span>` : ''}${aiTag(it)}
@@ -1269,6 +1319,8 @@ ${aiTag(it)}
           </summary>
           <div class="bed-revbody">
             ${aiBox(t, s, it)}
+            ${isProg(t, it) ? `<div class="prog-box small"><b>Ofärdig text – prognos.</b> ${it.thin ? '<span class="warn-text">Claude: för lite text för en prognos – inget skrivs i elevfilen.</span>' : `Betyget och nivån ovan är vad arbetet pekar mot om eleven gör klart texten. I elevfilen: <i>${B().esc(fieldProg(t))}</i>.`}
+              <span class="row gap wrap" style="margin-top:4px">Språket i det som finns: <select data-bedr="${s.code}|langgrade">${GRADES.map(g => `<option ${it.lang && g === it.lang.grade ? 'selected' : ''}>${g}</option>`).join('')}</select> <label>nivå <input type="number" min="1" max="10" class="numin" data-bedr="${s.code}|langlevel" value="${it.lang && it.lang.level != null ? it.lang.level : ''}"></label></span></div>` : ''}
             ${partsOf(t).length ? `<p class="small"><b>Fokusområden</b> <span class="muted">(0 = saknas, 1 = delvis, 2 = fungerar)</span> ${partInputs(t, s, it)}</p>` : ''}
             ${it.note ? `<p class="small"><i>Om texten:</i> ${esc(it.note)}</p>` : ''}
             <details class="fb-prevbox"><summary class="small">Förhandsvisa feedbacken i stil ${fbStyle()}</summary><div class="bed-fbprev">${fbPreview(it)}</div></details>
@@ -1304,6 +1356,7 @@ ${aiTag(it)}
       <ul class="small">
         <li>en <b>bedömningsfil</b> i <code>${esc(folder)}/${esc(dir)}/</code> med betyg, nivå, delpoäng, feedback, motivering, lärarkommentar och elevens text, och en länk till eleven</li>
         <li>i <b>elevfilen</b>: fältet <b>${esc(fieldOf(t))}</b> med nivån (1–10)${t.wProfile !== false ? ', och profilfälten <i>Skriv content / structure / sentences / words</i> med delpoängen från den här texten' : ''}</li>
+        ${unfOn(t) ? `<li><b>ofärdiga texter</b>: i stället fältet <b>${esc(fieldProg(t))}</b> med prognosnivån, och bara profilfälten för <i>sentences</i> och <i>words</i>. Finns <i>${esc(fieldOf(t))}</i> redan hos eleven (från en tidigare bedömning av samma text) tas det bort. I bedömningsfilen: <i>textprognos</i> och <i>språkbetyg</i> i stället för <i>betyg</i>.</li>` : ''}
         ${t.reply.klass && t.wKlass !== false ? `<li>en fil med <b>klassanalysen</b> i samma mapp</li>` : ''}
       </ul>
       <div class="row gap wrap">
@@ -1319,7 +1372,7 @@ ${aiTag(it)}
       </div>
       <button class="btn primary" data-bed="write" ${rows.length && st.closedOk && ok && !st.writing ? '' : 'disabled'}>${st.writing ? 'Skriver …' : `Skriv ${rows.length} ${form ? (rows.length === 1 ? 'feedbackfil' : 'feedbackfiler') : (rows.length === 1 ? 'bedömning' : 'bedömningar')} till Obsidian`}</button>
       ${t.written ? `<p class="small muted">Senast skrivet ${esc(new Date(t.written.at).toLocaleString('sv-SE').slice(0, 16))}: ${t.written.files} bedömningsfiler, ${t.written.students} elevfiler.</p>` : ''}
-      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.held && d.held.length ? ` Avvaktar (AI-misstanke, inget skrivet i elevfilen): ${d.held.map(esc).join(', ')}.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
+      ${d ? `<div class="res-done small" style="margin-top:8px"><b>✅ Klart:</b> ${d.files} ${d.form ? 'feedbackfiler' : `bedömningsfiler, ${d.students} elevfiler`}${d.klass ? ', klassanalys' : ''}.${d.renamed ? ` ${d.renamed} filer med gammalt namn (samma som elevfilen) är ersatta.` : ''}${d.held && d.held.length ? ` Avvaktar (AI-misstanke, inget skrivet i elevfilen): ${d.held.map(esc).join(', ')}.` : ''}${d.prog ? ` ${d.prog} ${d.prog === 1 ? 'ofärdig text' : 'ofärdiga texter'} skrevs som prognos.` : ''}${d.thin && d.thin.length ? ` För lite text (inget i elevfilen): ${d.thin.map(esc).join(', ')}.` : ''}${d.removed && d.removed.length ? ` Det gamla fältet <i>${esc(fieldOf(t))}</i> togs bort hos: ${d.removed.map(esc).join(', ')}.` : ''}${d.nolink.length ? ` Utan elevfil: ${d.nolink.map(esc).join(', ')}.` : ''}${d.failed.length ? `<br><span class="bad-text">Misslyckades: ${d.failed.map(esc).join('; ')}</span>` : ''}${d.backup ? `<br>Kopior: <code>${esc(d.backup)}</code>` : ''}</div>` : ''}
     </section>`;
   }
 
@@ -1331,6 +1384,7 @@ ${aiTag(it)}
         <h4>Vad vill du ha tillbaka?</h4>
         <div class="bed-order">
           <label class="check"><input type="checkbox" data-bedo="grade" ${o.grade ? 'checked' : ''}> Betyg och nivå (1–10) med motivering</label>
+          ${o.grade ? `<label class="check" title="Annars ses alla texter som färdiga, och det som saknas räknas in i betyget"><input type="checkbox" data-bedo="unfinished" ${o.unfinished ? 'checked' : ''}> Texterna kan vara ofärdiga – bedöm ofärdiga texter som <b>prognos</b> <span class="small muted">(påverkar bara betyget till dig, inte elevfeedbacken)</span></label>` : ''}
           <label class="check"><input type="checkbox" data-bedo="teacher" ${o.teacher ? 'checked' : ''}> Lärarkommentar (svenska)</label>
           <label class="check"><input type="checkbox" data-bedo="klass" ${o.klass ? 'checked' : ''}> Klassanalys</label>
         </div>
@@ -1603,6 +1657,8 @@ ${aiTag(it)}
       if (code === 'KLASS') { t.reply.klass = tg.value; persist(t); return true; }
       const it = t.reply && t.reply.items[code]; if (!it) return true;
       if (f === 'aidec') { it.aiDec = tg.value; persist(t); B().render(); return true; }
+      if (f === 'done') { it.done = tg.value; if (tg.value === 'ja') delete it.thin; it.edited = true; persist(t); B().render(); return true; }
+      if (f === 'langgrade' || f === 'langlevel') { it.lang = it.lang || { grade: '', level: null }; if (f === 'langgrade') it.lang.grade = tg.value; else it.lang.level = tg.value === '' ? null : Math.max(1, Math.min(10, +tg.value)); it.edited = true; persist(t); return true; }
       if (f.startsWith('part:')) { it.parts = it.parts || {}; it.parts[f.slice(5)] = tg.value === '' ? null : Math.max(0, Math.min(2, +tg.value)); }
       else if (f.startsWith('area:')) { it.areas = it.areas || {}; const n = tg.value === '' ? null : Math.max(0, Math.min(3, +tg.value)); it.areas[f.slice(5)] = n; }
       else if (f === 'level') it.level = tg.value === '' ? null : Math.max(1, Math.min(10, +tg.value));
