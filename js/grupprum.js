@@ -158,6 +158,30 @@ window.Grupprum = (() => {
     c.groups.push(g);
     return g;
   }
+  // Tidigare gruppindelningar för en klass (ur genomförda och planerade tillfällen), nyast först.
+  // Samma indelning över flera tillfällen räknas som en lottning.
+  function groupingsOf(classId) {
+    const { S } = B();
+    const list = S.gr.history.filter(h => h.classId === classId && h.groups && h.groups.length);
+    const byKey = new Map();
+    list.forEach(h => {
+      // Slå ihop grupper med samma namn (en grupp kan vara delad på flera rum)
+      const m = new Map();
+      h.groups.forEach(g => { const n = g.name || ''; if (!m.has(n)) m.set(n, []); m.get(n).push(...g.studentIds); });
+      const groups = [...m.entries()].filter(([n]) => n).map(([name, ids]) => ({ name, ids: [...new Set(ids)] })).sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+      if (!groups.length) return;
+      const key = groups.map(g => g.name + ':' + g.ids.slice().sort().join(',')).join('|');
+      const d = h.date || (h.created || '').slice(0, 10);
+      const o = byKey.get(key) || { key, groups, first: d, last: d, n: 0, planned: 0 };
+      if (d && (!o.first || d < o.first)) o.first = d;
+      if (d && (!o.last || d > o.last)) o.last = d;
+      o.n++; if (h.planned) o.planned++;
+      byKey.set(key, o);
+    });
+    return [...byKey.values()].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
+  }
+  const dm = iso => { try { return new Date(iso + 'T12:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }); } catch (e) { return iso; } };
+  const groupingLabel = o => `${o.groups.length} grupper (${o.groups.map(g => g.name.replace('Grupp ', '')).join(', ')}) · ${o.first ? dm(o.first) : ''}${o.last && o.last !== o.first ? '–' + dm(o.last) : ''} (${o.n} ${o.n === 1 ? 'tillfälle' : 'tillfällen'}${o.planned ? `, ${o.planned} ${o.planned === 1 ? 'planerat' : 'planerade'}` : ''})`;
   function replaceGroups(c, lists) {
     c.groups = []; c.active = null;
     lists.filter(l => l.length).forEach(l => newGroup(c, l));
@@ -982,7 +1006,7 @@ window.Grupprum = (() => {
             <select id="g-size">${[['2', '2 – bänkkompisar'], ['3', 'ca 3'], ['4', 'ca 4'], ['6', 'ca 6'], ['cluster', 'bänkar som står ihop']].map(([v2, t]) => `<option value="${v2}" ${v2 === (openDetails.size || '4') ? 'selected' : ''}>${t}</option>`).join('')}</select>
             <button class="btn" data-gaction="from-placement">Skapa</button></span>` : ''}
           <span class="row">Slumpa grupper om <select id="g-rsize">${[2, 3, 4, 5, 6].map(n => sizeOpt(n, openDetails.rsize || 4)).join('')}</select><button class="btn" data-gaction="random-groups">Slumpa</button></span>
-          ${lastEntry ? '<button class="btn" data-gaction="last-groups">Samma grupper som förra gången</button>' : ''}
+          ${(() => { const gl = groupingsOf(c.classId); return gl.length ? `<span class="row gap" title="Kopiera gruppindelningen från en tidigare lottning – samma grupper och namn. Sedan väljer du grupprum, dagar och datum som vanligt.">Samma grupper som <select id="g-prev">${gl.map((o, i) => `<option value="${i}">${esc(groupingLabel(o))}</option>`).join('')}</select><button class="btn" data-gaction="prev-groups">Hämta</button></span>` : ''; })()}
           ${c.groups.length ? '<button class="btn ghost danger" data-gaction="clear-groups">Töm grupper</button>' : ''}
         </div>
         <div class="row wrap gap gsets">
@@ -1124,6 +1148,17 @@ window.Grupprum = (() => {
         c.groups = set.groups.map(g => ({ id: B().uid(), name: g.name, studentIds: [...g.studentIds], loc: null }));
         c.active = null; c.savedId = null;
         done(); toast(`"${set.name}" är hämtad.`); return true;
+      }
+      if (a === 'prev-groups') {
+        const o = groupingsOf(c.classId)[+(($('#g-prev') || {}).value || 0)];
+        if (!o) return true;
+        if (c.groups.some(g => g.studentIds.length) && !confirm('Ersätta grupperna du har nu?')) return true;
+        const k2 = B().klass(c.classId), exists = new Set((k2 ? k2.students : []).map(x => x.id));
+        c.groups = []; c.active = null;
+        o.groups.forEach(g => { const ng = newGroup(c, g.ids.filter(id => exists.has(id))); ng.name = g.name; });
+        c.groups = c.groups.filter(g => g.studentIds.length);
+        changed(c);
+        done(); toast(`Grupperna är hämtade (${o.groups.length} grupper). Välj grupprum och datum och lotta.`); return true;
       }
       if (a === 'last-groups') {
         const st = stats(c.classId, null, true), h = st.hist[st.hist.length - 1];

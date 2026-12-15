@@ -397,7 +397,7 @@ Noah, k, med!: en kille</pre>
         <ul>
           <li><b>Från placeringen</b> – grupperna bildas av hur eleverna sitter, rad för rad. Välj ungefärlig storlek: <i>2 – bänkkompisar</i>, <i>ca 3</i>, <i>ca 4</i>, <i>ca 6</i> eller <i>bänkar som står ihop</i> (alla som sitter vid sammanställda bänkar blir en grupp). Appen fördelar så jämnt det går och låter ingen bli ensam i en grupp.</li>
           <li><b>Slumpa grupper om …</b> – blandar alla närvarande elever i grupper av ungefär den storleken.</li>
-          <li><b>Samma grupper som förra gången</b> – tar grupperna från det senast sparade tillfället.</li>
+          <li><b>Samma grupper som …</b> – välj en tidigare lottning i listan och tryck <i>Hämta</i>. Grupperna kopieras med samma namn och elever, både från genomförda och planerade tillfällen. Den översta är den senaste. Sedan väljer du grupprum, dagar och datum och lottar som vanligt – bra när en plan håller på att ta slut och du vill lotta vidare med samma grupper.</li>
           <li><b>+ Ny grupp</b> – en tom grupp som du fyller själv.</li>
         </ul>
         ${tip('Klassen sitter i par, och du vill ha fyragrupper som liknar hur de sitter. Välj <i>ca 4</i> och tryck <i>Skapa</i>. Två bänkar bredvid varandra i samma rad blir en grupp. Sitter sju elever i en rad blir det en fyra och en trea; sitter fem blir de en grupp på fem.', 'ex')}
@@ -512,7 +512,7 @@ Noah, k, med!: en kille</pre>
         <h3 id="g-gr-ex">Exempel: en vecka med grupprum</h3>
         ${tip(`
           <p><b>Måndag.</b> Du utgår från veckans placering, skapar grupper med <i>ca 4</i> och har två lediga rum. Grupperna A och C hamnar i grupprum, resten i klassrummet. Du sparar.</p>
-          <p><b>Onsdag.</b> Grupprum 2 är upptaget. Du klickar på det så att det blir överstruket, trycker <i>Samma grupper som förra gången</i> och lottar. Nu får en grupp som satt i klassrummet i måndags grupprummet – inte A eller C. Du sparar.</p>
+          <p><b>Onsdag.</b> Grupprum 2 är upptaget. Du klickar på det så att det blir överstruket, väljer den senaste lottningen under <i>Samma grupper som …</i>, trycker <i>Hämta</i> och lottar. Nu får en grupp som satt i klassrummet i måndags grupprummet – inte A eller C. Du sparar.</p>
           <p><b>Fredag.</b> Ny gruppindelning med <i>Slumpa grupper om 3</i>. Även om grupperna är nya kommer appen ihåg varje elev: de som suttit i grupprum två gånger den här veckan hamnar hellre i klassrummet, och de som inte varit iväg alls går före.</p>
           <p>Efter några veckor ska kolumnen <i>Grupprum totalt</i> i schemat vara ungefär lika för alla som vill.</p>`, 'ex')}`
     },

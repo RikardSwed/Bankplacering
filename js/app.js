@@ -6,8 +6,11 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.16.0';
+  const APP_VERSION = '3.17.0';
   const CHANGELOG = [
+    { v: '3.17.0', date: '2026-12-15', items: [
+      'Grupprum: Samma grupper som … – välj en tidigare lottning (genomförd eller planerad) och hämta dess grupper med samma namn. Sedan väljer du grupprum, dagar och datum och lottar som vanligt.'
+    ] },
     { v: '3.16.0', date: '2026-12-15', items: [
       'Grupprum, ⇄ Flytta elev: markera flera elever och flytta dem på en gång. Grupperna visas med sina elever, och flytten sker direkt när du klickar på gruppen.',
       'Från och med är förvalt till nästa tillfälle som inte har passerat. Passerade tillfällen är märkta.',
