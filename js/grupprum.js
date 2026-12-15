@@ -739,51 +739,68 @@ window.Grupprum = (() => {
     const { esc, save, toast, render } = B();
     const { plan } = ordered(k.id);
     if (!plan.length) { toast('Det finns ingen plan att ändra.'); return; }
-    const names = [...new Set(plan.flatMap(h => h.groups.map(g => g.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sv'));
-    const groupOf = sid => { for (const h of plan) { const g = h.groups.find(x => x.studentIds.includes(sid)); if (g && g.name) return g.name; } return ''; };
+    const names = () => [...new Set(ordered(k.id).plan.flatMap(h => h.groups.map(g => g.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sv'));
     const dateTxt = (h, i) => (h.date ? longDay(h.date) : `Tillfälle ${i + 1}`);
-    const st = { sid: null, to: '', from: plan[0].id, log: [] };
+    // Förval: nästa tillfälle som inte har passerat
+    const firstUp = plan.find(h => !h.date || h.date >= today()) || plan[0];
+    const st = { sel: new Set(), from: firstUp.id, log: [] };
+    const sName = id => (k.students.find(x => x.id === id) || {}).name || '?';
+    const fromEntry = () => plan.find(h => h.id === st.from) || plan[0];
+    // Grupperna och deras elever vid det valda tillfället
+    const groupsAt = () => { const h = fromEntry(); return names().map(n => ({ name: n, ids: h.groups.filter(g => g.name === n).flatMap(g => g.studentIds) })); };
+    const groupOf = sid => { const g = fromEntry().groups.find(x => x.studentIds.includes(sid)); return g ? g.name : ''; };
     const m = $('#modal');
     const draw = () => {
       const students = k.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'sv'));
-      const cur = st.sid ? groupOf(st.sid) : '';
-      m.innerHTML = `<form method="dialog" class="modal reg-dialog">
+      const gs = groupsAt();
+      const selNames = [...st.sel].map(sName);
+      m.innerHTML = `<form method="dialog" class="modal reg-dialog mv-dialog">
         <h3>Flytta elever mellan grupper – ${esc(k.name)}</h3>
-        <p class="small muted">Planen ligger kvar: grupperna har samma rum och datum som förut. Bara de elever du flyttar byter grupp, i de kommande tillfällena.</p>
-        <b class="small">1. Välj elev</b>
-        <div class="chips reg-chips">${students.map(s => { const g = groupOf(s.id); return `<button type="button" class="chip ${st.sid === s.id ? 'on' : ''}" data-mv-student="${s.id}">${esc(s.name)}${g ? ` <small>(${esc(g)})</small>` : ''}</button>`; }).join('')}</div>
-        ${st.sid ? `<b class="small">2. Till vilken grupp?</b> <span class="small muted">Nu: ${esc(cur || 'ingen grupp')}</span>
-        <div class="chips">${names.filter(n => n !== cur).map(n => `<button type="button" class="chip ${st.to === n ? 'on' : ''}" data-mv-to="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-        <label class="field">Från och med <select data-mv-from>${plan.map((h, i) => `<option value="${h.id}" ${st.from === h.id ? 'selected' : ''}>${esc(dateTxt(h, i))}</option>`).join('')}</select></label>
-        <button type="button" class="btn primary" data-mv-do ${st.to ? '' : 'disabled'}>Flytta</button>` : ''}
+        <p class="small muted">Planen ligger kvar: grupperna har samma rum och datum som förut. Bara de elever du flyttar byter grupp, från och med det tillfälle du väljer.</p>
+        <label class="field">Från och med <select data-mv-from>${plan.map((h, i) => `<option value="${h.id}" ${st.from === h.id ? 'selected' : ''}>${esc(dateTxt(h, i))}${h.date && h.date < today() ? ' (passerat)' : ''}</option>`).join('')}</select></label>
+        <b class="small">1. Markera en eller flera elever</b>
+        <div class="chips reg-chips">${students.map(s => { const g = groupOf(s.id); return `<button type="button" class="chip ${st.sel.has(s.id) ? 'on' : ''}" data-mv-student="${s.id}">${st.sel.has(s.id) ? '✓ ' : ''}${esc(s.name)}${g ? ` <small>(${esc(g.replace('Grupp ', ''))})</small>` : ''}</button>`; }).join('')}</div>
+        <b class="small">2. Klicka på gruppen de ska flyttas till</b> ${st.sel.size ? `<span class="small">– ${esc(selNames.join(', '))}</span>` : '<span class="small muted">– markera först minst en elev</span>'}
+        <div class="mv-groups">${gs.map(g => `<button type="button" class="mv-group ${st.sel.size ? '' : 'off'}" data-mv-to="${esc(g.name)}" ${st.sel.size ? '' : 'disabled'}>
+            <b>${esc(g.name)}</b> <span class="small muted">(${g.ids.length})</span>
+            <span class="mv-members small">${g.ids.length ? g.ids.map(id => `<span class="${st.sel.has(id) ? 'sel' : ''}">${esc(sName(id))}</span>`).join(', ') : '<i>tom</i>'}</span>
+          </button>`).join('')}</div>
         ${st.log.length ? `<div class="mv-log small"><b>Flyttade:</b><ul>${st.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-        <div class="row between"><span></span><button class="btn" value="cancel">Klar</button></div>
+        <div class="row between"><span class="small muted">Grupperna visas som de ser ut vid det valda tillfället.</span><button class="btn" value="cancel">Klar</button></div>
       </form>`;
     };
-    m.onchange = e => { if (e.target.matches('[data-mv-from]')) st.from = e.target.value; };
+    const moveTo = to => {
+      const start = plan.findIndex(h => h.id === st.from);
+      const ids = [...st.sel];
+      let n = 0;
+      plan.slice(Math.max(0, start)).forEach(h => {
+        ids.forEach(sid => {
+          const s = k.students.find(x => x.id === sid) || {};
+          h.groups.forEach(g => { g.studentIds = g.studentIds.filter(x => x !== sid); });
+          let g = h.groups.find(x => x.name === to && !(s.grBan && x.loc !== MAIN));
+          if (!g) { const ref = h.groups.find(x => x.name === to); g = { name: to, studentIds: [], loc: ref && !s.grBan ? ref.loc : MAIN }; h.groups.push(g); }
+          g.studentIds.push(sid);
+        });
+        h.groups = h.groups.filter(x => x.studentIds.length);
+        n++;
+      });
+      // Samma ändring i grupperna som används vid nästa lottning
+      const c = B().S.gr.cur;
+      if (c && c.classId === k.id) {
+        (c.groups || []).forEach(g => { g.studentIds = g.studentIds.filter(x => !st.sel.has(x)); });
+        const cg = (c.groups || []).find(g => g.name === to); if (cg) cg.studentIds.push(...ids);
+        changed(c);
+      }
+      const who = ids.map(sName).join(', ');
+      st.log.push(`${who} → ${to} (${n} ${n === 1 ? 'tillfälle' : 'tillfällen'})`);
+      save(); toast(`${who} ${ids.length === 1 ? 'är flyttad' : 'är flyttade'} till ${to}.`);
+      st.sel.clear(); draw();
+    };
+    m.onchange = e => { if (e.target.matches('[data-mv-from]')) { st.from = e.target.value; draw(); } };
     m.onclick = e => {
       const t = e.target;
-      const sb = t.closest('[data-mv-student]'); if (sb) { st.sid = sb.dataset.mvStudent; st.to = ''; draw(); return; }
-      const tb = t.closest('[data-mv-to]'); if (tb) { st.to = tb.dataset.mvTo; draw(); return; }
-      if (t.closest('[data-mv-do]')) {
-        const start = plan.findIndex(h => h.id === st.from);
-        const s = k.students.find(x => x.id === st.sid);
-        let n = 0;
-        plan.slice(Math.max(0, start)).forEach(h => {
-          h.groups.forEach(g => { g.studentIds = g.studentIds.filter(x => x !== st.sid); });
-          let g = h.groups.find(x => x.name === st.to && !(s.grBan && x.loc !== MAIN));
-          if (!g) { const ref = h.groups.find(x => x.name === st.to); g = { name: st.to, studentIds: [], loc: ref && !s.grBan ? ref.loc : MAIN }; h.groups.push(g); }
-          g.studentIds.push(st.sid);
-          h.groups = h.groups.filter(x => x.studentIds.length);
-          n++;
-        });
-        // Samma ändring i grupperna som används vid nästa lottning
-        const c = B().S.gr.cur;
-        if (c && c.classId === k.id) { (c.groups || []).forEach(g => { g.studentIds = g.studentIds.filter(x => x !== st.sid); }); const cg = (c.groups || []).find(g => g.name === st.to); if (cg) cg.studentIds.push(st.sid); changed(c); }
-        st.log.push(`${s.name} → ${st.to} (${n} ${n === 1 ? 'tillfälle' : 'tillfällen'})`);
-        save(); toast(`${s.name} är flyttad till ${st.to}.`);
-        st.sid = null; st.to = ''; draw(); return;
-      }
+      const sb = t.closest('[data-mv-student]'); if (sb) { const id = sb.dataset.mvStudent; if (st.sel.has(id)) st.sel.delete(id); else st.sel.add(id); draw(); return; }
+      const tb = t.closest('[data-mv-to]'); if (tb && st.sel.size) { moveTo(tb.dataset.mvTo); return; }
     };
     m.onclose = () => { m.onclick = null; m.onchange = null; render(); };
     draw();
@@ -915,13 +932,15 @@ window.Grupprum = (() => {
       const er = entryRooms(h, nm, locName);
       const roomsTxt = [...er.byLoc.entries()].filter(([loc]) => loc !== MAIN)
         .map(([loc, gs]) => `<div><b>${esc(er.name(loc))}:</b> ${gs.map(g => `${g.name ? `<span class="muted">${esc(g.name)}</span> ` : ''}${g.studentIds.map(id => esc(nm(id))).join(', ')}`).join(' · ')}</div>`).join('') || '<div class="muted">Alla i klassrummet</div>';
+      const mainGs = (er.byLoc.get(MAIN) || []).filter(g => g.name);
+      const mainTxt = er.byLoc.size > 1 && mainGs.length ? `<div class="muted" title="${esc(mainGs.map(g => `${g.name}: ${g.studentIds.map(id => nm(id)).join(', ')}`).join('\n'))}">Klassrummet: ${mainGs.map(g => esc(g.name)).join(', ')}</div>` : '';
       const isNext = isPlan && h.id === nextPlanId;
       const overdue = isPlan && h.date && h.date < today();
       return `<div class="plan-row ${isNext ? 'next' : ''} ${isPlan ? 'planned' : 'done'} ${overdue ? 'overdue' : ''}">
         <div class="pr-date"><input type="date" data-ghdate="${h.id}" value="${esc(h.date || '')}" title="Ändra datum">
           <span class="small">${h.date ? esc(longDay(h.date)) : isPlan ? `Tillfälle ${i + 1}` : 'utan datum'}</span>
           ${isNext ? '<span class="tag next-tag">Nästa</span>' : ''}${overdue ? '<span class="tag warn-tag" title="Datumet har passerat – markera som genomfört, skjut fram eller ta bort">Passerat</span>' : ''}${multiRoomApp && room(h.roomId) ? `<div class="small muted">${esc(room(h.roomId).name)}</div>` : ''}${h.note ? `<div class="small muted">${esc(h.note)}</div>` : ''}</div>
-        <div class="pr-groups small">${roomsTxt}</div>
+        <div class="pr-groups small">${roomsTxt}${mainTxt}</div>
         <div class="pr-acts">${isPlan ? `<button class="btn small-btn" data-gpdone="${h.id}" title="Tillfället har varit – flytta det till genomförda">✓ Genomfört</button>
           <button class="btn small-btn" data-gppost="${h.id}" title="Lektionen föll bort, eller några grupper kunde inte sitta i grupprum – skjut fram dem">↷ Skjut fram</button>
           <button class="icon" data-gpmove="${h.id}" data-dir="-1" title="Flytta upp" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon" data-gpmove="${h.id}" data-dir="1" title="Flytta ner" ${i === plan.length - 1 ? 'disabled' : ''}>↓</button>` : ''}

@@ -1042,3 +1042,10 @@ table.gr-ev th, table.gr-ev td { border-bottom: 1px solid var(--line); padding: 
 /* v3.12.0 – ofärdiga texter, prognos */
 .prog-box { background: #eef3fb; border-left: 3px solid #5b7fbf; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
 select.prog-sel { background: #eef3fb; border-color: #5b7fbf; }
+
+/* v3.16.0 – flytta elever: flera på en gång, grupperna med elever */
+.mv-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.mv-group { text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font: inherit; }
+.mv-group:hover:not(:disabled) { border-color: #5b7fbf; background: #f3f6fc; }
+.mv-group.off { opacity: .7; cursor: default; }
+.mv-members .sel { font-weight: 700; text-decoration: underline; }

@@ -6,8 +6,13 @@
 
   // ---------- Version och uppdateringar ----------
   // Höj APP_VERSION och version.json tillsammans vid varje ny version.
-  const APP_VERSION = '3.15.0';
+  const APP_VERSION = '3.16.0';
   const CHANGELOG = [
+    { v: '3.16.0', date: '2026-12-15', items: [
+      'Grupprum, ⇄ Flytta elev: markera flera elever och flytta dem på en gång. Grupperna visas med sina elever, och flytten sker direkt när du klickar på gruppen.',
+      'Från och med är förvalt till nästa tillfälle som inte har passerat. Passerade tillfällen är märkta.',
+      'Planen visar också vilka grupper som är kvar i klassrummet.'
+    ] },
     { v: '3.15.0', date: '2026-12-11', items: [
       'Skriv till Obsidian: bara bedömnings-, feedback- och klassanalysfiler vars innehåll har ändrats skrivs om. Elevfilerna skrivs och kopieras bara när ett fält faktiskt ändras. Det du har ändrat i Obsidian, till exempel ikryssad uppföljning, och datumet ligger kvar.'
     ] },

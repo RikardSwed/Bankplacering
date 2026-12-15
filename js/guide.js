@@ -473,7 +473,7 @@ Noah, k, med!: en kille</pre>
         </ul>
 
         <h4>Flytta en elev till en annan grupp – planen ligger kvar</h4>
-        <p>Tryck <b>⇄ Flytta elev</b> ovanför planen. Välj eleven, gruppen eleven ska till och från vilket tillfälle ändringen gäller. Grupperna behåller sina rum och datum – bara eleven byter grupp, i alla kommande tillfällen. Ändringen gäller också grupperna som används vid nästa lottning. Kopiera eller skriv ut planen igen efteråt.</p>
+        <p>Tryck <b>⇄ Flytta elev</b> ovanför planen. Välj först <i>Från och med</i> – förvalt är nästa tillfälle som inte har passerat. Markera sedan en eller flera elever och klicka på gruppen de ska till. Grupperna visas med sina elever, som de ser ut vid det valda tillfället, och flytten sker direkt när du klickar. Grupperna behåller sina rum och datum – bara eleverna byter grupp. Ändringen gäller också grupperna som används vid nästa lottning. I planen står de grupper som är kvar i klassrummet på raden <i>Klassrummet:</i> (håll muspekaren över raden för att se eleverna). Kopiera eller skriv ut planen igen efteråt.</p>
         <h4>⛔ Inte i grupprum just nu</h4>
         <p>Under <i>Frånvarande, vill stanna kvar, inte i grupprum och löften</i> kan du markera elever som inte får sitta i grupprum tills vidare. De stannar i klassrummet medan gruppen går, flyttas ut ur grupprummen i de kommande tillfällena och lottas inte till grupprum. Siffran ⚠ vid namnet är antalet negativa händelser i grupprum i elevloggen.</p>
         <h4>Skjut fram – hela lektionen eller bara vissa grupper</h4>
